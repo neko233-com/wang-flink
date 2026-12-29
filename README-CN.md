@@ -1,0 +1,10 @@
+# wang-flink
+
+仅供合成回环诊断的 Apache Flink 作业监控与 SQL Gateway v2 Wang 客户端，不重写 Flink 引擎。
+
+- `JobsLocal` 和 `JobLocal`：只读作业概览、详情和检查点统计，校验 32 位十六进制作业标识、状态及数量；详情保留原始 JSON 数字。
+- `OpenSessionLocal`、`SubmitStatementLocal`：显式单次打开会话、提交调用方审阅的 SQL，验证 UUID 句柄，不自动重放。SQL 并非天然只读，不能接入真实集群用于当前诊断。
+- `FetchPageLocal`：一次获取一页，NOT_READY 同 token，PAYLOAD 恰好递增，EOS 显式 null 结束；仅同一会话及操作，不跟随服务器任意 URL，不自动轮询。保留原始数据，不宣称类型解码。
+- `OperationLocal`、`CloseSessionLocal`：调用方显式读取状态或关闭已知句柄，关闭响应必须为 CLOSED；不自动重试不确定的结果。
+
+实际 Mac 1.0.10 VM/native 各 3/3，独立 TCP 回环各 10/10（含 11 请求完整会话生命周期）。限制 1 MiB 报文、24 层 JSON、仅 127.0.0.1，无凭据/TLS/真实服务/跨平台/生产声明。 [中文 API](docs/api/zh-CN/index.html) / [English API](docs/api/en/index.html)。请见英文 README 的精确源锁和测试命令。

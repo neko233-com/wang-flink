@@ -1,0 +1,181 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-flink::class:RestResult",
+      "en": {
+        "summary": "Raw owned bounded JSON response; explicit transport uncertainty.",
+        "details": "Raw owned bounded JSON response; explicit transport uncertainty."
+      },
+      "zh-CN": {
+        "summary": "拥有原始有界 JSON 响应，显式传输不确定状态。",
+        "details": "拥有原始有界 JSON 响应，显式传输不确定状态。"
+      }
+    },
+    {
+      "id": "wang-flink::class:JobSummary",
+      "en": {
+        "summary": "Validated job identity, name and known state.",
+        "details": "Validated job identity, name and known state."
+      },
+      "zh-CN": {
+        "summary": "校验后的作业标识、名称及已知状态。",
+        "details": "校验后的作业标识、名称及已知状态。"
+      }
+    },
+    {
+      "id": "wang-flink::class:JobOverview",
+      "en": {
+        "summary": "Bounded ordered job summaries, empty on invalid response.",
+        "details": "Bounded ordered job summaries, empty on invalid response."
+      },
+      "zh-CN": {
+        "summary": "有界有序作业概要，非法响应时为空。",
+        "details": "有界有序作业概要，非法响应时为空。"
+      }
+    },
+    {
+      "id": "wang-flink::class:HandleResult",
+      "en": {
+        "summary": "Validated session or operation handle; never replay unknown submission.",
+        "details": "Validated session or operation handle; never replay unknown submission."
+      },
+      "zh-CN": {
+        "summary": "已校验会话或操作句柄；未知提交结果不重放。",
+        "details": "已校验会话或操作句柄；未知提交结果不重放。"
+      }
+    },
+    {
+      "id": "wang-flink::class:PageResult",
+      "en": {
+        "summary": "One raw page and validated next token; caller explicitly polls.",
+        "details": "One raw page and validated next token; caller explicitly polls."
+      },
+      "zh-CN": {
+        "summary": "单页原始数据和已校验后续 token，由调用方显式轮询。",
+        "details": "单页原始数据和已校验后续 token，由调用方显式轮询。"
+      }
+    },
+    {
+      "id": "wang-flink::function:ValidJobId",
+      "en": {
+        "summary": "Validate the exact 32 hexadecimal job ID.",
+        "details": "Validate the exact 32 hexadecimal job ID."
+      },
+      "zh-CN": {
+        "summary": "校验精确的 32 位十六进制作业标识。",
+        "details": "校验精确的 32 位十六进制作业标识。"
+      }
+    },
+    {
+      "id": "wang-flink::function:ValidHandle",
+      "en": {
+        "summary": "Validate a canonical 36-character UUID gateway handle.",
+        "details": "Validate a canonical 36-character UUID gateway handle."
+      },
+      "zh-CN": {
+        "summary": "校验 36 字符规范 UUID 网关句柄。",
+        "details": "校验 36 字符规范 UUID 网关句柄。"
+      }
+    },
+    {
+      "id": "wang-flink::function:DecodeJobOverview",
+      "en": {
+        "summary": "Decode bounded job overview identities without coercing numeric counters.",
+        "details": "Decode bounded job overview identities without coercing numeric counters."
+      },
+      "zh-CN": {
+        "summary": "解码有界作业概览标识，不强制转换数字计数。",
+        "details": "解码有界作业概览标识，不强制转换数字计数。"
+      }
+    },
+    {
+      "id": "wang-flink::function:JobsLocal",
+      "en": {
+        "summary": "Read one loopback jobs overview, no job mutation.",
+        "details": "Read one loopback jobs overview, no job mutation."
+      },
+      "zh-CN": {
+        "summary": "读取一次回环作业概览，不修改作业。",
+        "details": "读取一次回环作业概览，不修改作业。"
+      }
+    },
+    {
+      "id": "wang-flink::function:JobLocal",
+      "en": {
+        "summary": "Read one job detail as exact raw JSON, retaining original numeric lexemes.",
+        "details": "Read one job detail as exact raw JSON, retaining original numeric lexemes."
+      },
+      "zh-CN": {
+        "summary": "读取一次作业详情原始 JSON，保留数字原始字面量。",
+        "details": "读取一次作业详情原始 JSON，保留数字原始字面量。"
+      }
+    },
+    {
+      "id": "wang-flink::function:OpenSessionLocal",
+      "en": {
+        "summary": "Explicitly open a synthetic local SQL Gateway session, once.",
+        "details": "Explicitly open a synthetic local SQL Gateway session, once."
+      },
+      "zh-CN": {
+        "summary": "显式打开一次合成回环 SQL Gateway 会话。",
+        "details": "显式打开一次合成回环 SQL Gateway 会话。"
+      }
+    },
+    {
+      "id": "wang-flink::function:SubmitStatementLocal",
+      "en": {
+        "summary": "Submit one caller-reviewed statement to a synthetic local session; never automatically retry.",
+        "details": "Submit one caller-reviewed statement to a synthetic local session; never automatically retry."
+      },
+      "zh-CN": {
+        "summary": "向合成回环会话提交一次调用方审阅的语句，绝不自动重试。",
+        "details": "向合成回环会话提交一次调用方审阅的语句，绝不自动重试。"
+      }
+    },
+    {
+      "id": "wang-flink::function:DecodePage",
+      "en": {
+        "summary": "Decode one exact bounded SQL Gateway result page, only same-operation canonical next token.",
+        "details": "Decode one exact bounded SQL Gateway result page, only same-operation canonical next token."
+      },
+      "zh-CN": {
+        "summary": "解码一页有界 SQL Gateway 结果，仅接受同一操作的规范后续 token。",
+        "details": "解码一页有界 SQL Gateway 结果，仅接受同一操作的规范后续 token。"
+      }
+    },
+    {
+      "id": "wang-flink::function:FetchPageLocal",
+      "en": {
+        "summary": "Fetch one caller-selected result page without auto polling or following server URLs.",
+        "details": "Fetch one caller-selected result page without auto polling or following server URLs."
+      },
+      "zh-CN": {
+        "summary": "获取调用方指定的一页结果，不自动轮询或跟随服务器 URL。",
+        "details": "获取调用方指定的一页结果，不自动轮询或跟随服务器 URL。"
+      }
+    },
+    {
+      "id": "wang-flink::function:OperationLocal",
+      "en": {
+        "summary": "Read operation status or explicitly release a known operation handle.",
+        "details": "Read operation status or explicitly release a known operation handle."
+      },
+      "zh-CN": {
+        "summary": "读取操作状态或显式释放已知操作句柄。",
+        "details": "读取操作状态或显式释放已知操作句柄。"
+      }
+    },
+    {
+      "id": "wang-flink::function:CloseSessionLocal",
+      "en": {
+        "summary": "Explicitly release a known synthetic session, once.",
+        "details": "Explicitly release a known synthetic session, once."
+      },
+      "zh-CN": {
+        "summary": "显式释放一个已知合成会话一次。",
+        "details": "显式释放一个已知合成会话一次。"
+      }
+    }
+  ]
+}

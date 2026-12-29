@@ -1,0 +1,12 @@
+---
+name: wang-flink
+description: Bounded Flink monitoring and explicit SQL Gateway v2 lifecycle helper for synthetic loopback diagnostics in Wang.
+---
+
+Read `wang.toml`, `wang.lock`, `src/Lib.wang`, `README.md`, `PLAN.md`. Exact wang-http pin `10438542735efc1cada32c6839fe6da36e35032d`. `import flink;` after reviewed exact app lock.
+
+- `JobsLocal`, `DecodeJobOverview`, `JobLocal`: bounded read-only monitoring, exact job IDs/known states, detail identity and raw JSON; `ValidJobId` and `ValidHandle` enforce syntax only, not authentication.
+- `OpenSessionLocal` then `SubmitStatementLocal` for explicit synthetic local SQL, validated UUID handles, no unsafe SQL or real service; no automatic replay.
+- `FetchPageLocal` and `DecodePage`: one raw bounded page, NOT_READY same token, PAYLOAD next exactly +1, EOS explicit null, exact same session/operation path; no server URL following or automatic polling. Preserve raw numeric lexemes. No typed schema or execution guarantee.
+- `OperationLocal` reads status or explicitly closes known operation; `CloseSessionLocal` closes known session. Verify CLOSED; unknown action outcome must be reconciled, not replayed.
+- `wang check . --ownership`; `wang test tests/Flink.test.wang --strict -j 1` and `--strict --native -j 1`; `WANG_GATE_COMPILER=wang python3 -B integration/RunLocalPeer.py`. Tiny synthetic localhost only. No credentials, TLS, real cluster, production or performance claim. See compiler-backed bilingual docs and `tools/GenerateApi.py --check`.

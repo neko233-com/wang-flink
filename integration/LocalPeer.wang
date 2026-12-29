@@ -1,0 +1,28 @@
+import "../src/Lib.wang" as flink;
+const Session:string="12345678-1234-1234-1234-123456789abc";
+const Operation:string="abcdef01-1234-1234-1234-123456789abc";
+const Job:string="0123456789abcdef0123456789abcdef";
+fn main(){
+    const args=Os.Args();AssertEq(args.Len(),2);const mode=args[0];const endpoint=args[1];
+    Assert(!flink.JobLocal(endpoint,"../",false,100,4096).UnknownOutcome);
+    if(mode=="happy"){
+        const jobs=flink.JobsLocal(endpoint,2,2000,4096);Assert(jobs.Ok);AssertEq(jobs.Jobs.Len(),1);AssertEq(jobs.Jobs.Get(0).Id,Job);
+        Assert(flink.JobLocal(endpoint,Job,false,2000,4096).Ok);Assert(flink.JobLocal(endpoint,Job,true,2000,4096).Ok);
+        const opened=flink.OpenSessionLocal(endpoint,2000,4096);Assert(opened.Ok);AssertEq(opened.Handle,Session);
+        const submitted=flink.SubmitStatementLocal(endpoint,Session,"SELECT '茶' AS quoted",2000,4096);Assert(submitted.Ok);AssertEq(submitted.Handle,Operation);
+        Assert(flink.OperationLocal(endpoint,Session,Operation,false,2000,4096).Ok);
+        const waiting=flink.FetchPageLocal(endpoint,Session,Operation,0,2000,4096);Assert(waiting.Ok);AssertEq(waiting.Kind,"NOT_READY");AssertEq(waiting.NextToken,0);
+        const data=flink.FetchPageLocal(endpoint,Session,Operation,waiting.NextToken,2000,4096);Assert(data.Ok);AssertEq(data.Kind,"PAYLOAD");AssertEq(data.NextToken,1);Assert(data.Body.AsString().Contains("9223372036854775808"));
+        const eos=flink.FetchPageLocal(endpoint,Session,Operation,data.NextToken,2000,4096);Assert(eos.Ok);AssertEq(eos.Kind,"EOS");AssertEq(eos.NextToken,-1);
+        Assert(flink.OperationLocal(endpoint,Session,Operation,true,2000,4096).Ok);Assert(flink.CloseSessionLocal(endpoint,Session,2000,4096).Ok);
+    }else if(mode=="redirect"||mode=="duplicate"||mode=="truncated"||mode=="timeout"||mode=="overcap"){
+        var timeout:int32=1500;if(mode=="timeout"){timeout=100;}var cap:int32=4096;if(mode=="overcap"){cap=128;}
+        const opened=flink.OpenSessionLocal(endpoint,timeout,cap);Assert(!opened.Ok&&opened.UnknownOutcome);AssertEq(opened.Handle,"");
+    }else if(mode=="wrong_page"||mode=="skip_token"){
+        const page=flink.FetchPageLocal(endpoint,Session,Operation,0,1500,4096);Assert(!page.Ok&&page.UnknownOutcome);AssertEq(page.Body.Len(),0);
+    }else if(mode=="wrong_job"){
+        const job=flink.JobLocal(endpoint,Job,false,1500,4096);Assert(!job.Ok&&job.UnknownOutcome);AssertEq(job.Body.Len(),0);
+    }else if(mode=="bad_close"){
+        const close=flink.CloseSessionLocal(endpoint,Session,1500,4096);Assert(!close.Ok&&close.UnknownOutcome);
+    }
+}
