@@ -1,0 +1,39 @@
+import adapter;
+import flink;
+import fs;
+const Session:string="12345678-1234-1234-1234-123456789abc";
+const Operation:string="abcdef01-1234-1234-1234-123456789abc";
+const Job:string="0123456789abcdef0123456789abcdef";
+fn main(){
+    const args=Os.Args();AssertEq(args.Len(),3);const mode=args[0];const dial=args[1];const ca=Crypto.HexDecodeBytes(fs.read_bytes(args[2]));
+    var name="localhost";if(mode=="wrong_name"){name="wrong.example.test";}
+    var scheme="https://";if(mode=="insecure"){scheme="http://";}
+    var token="synthetic-fixture-token";if(mode=="bad_auth"){token="invalid\r\nheader";}
+    var timeout:int32=1500;if(mode=="timeout"){timeout=150;}
+    const endpoint=adapter.NewEndpoint(scheme+name+":"+dial.Split(":")[1],dial,name,ca,timeout,4096);
+    if(mode=="anonymous"){const r=adapter.JobsVerified(endpoint,"",2);Assert(r.Ok);}
+    else if(mode=="happy"){
+        const jobs=adapter.JobsVerified(endpoint,token,2);Assert(jobs.Ok);AssertEq(jobs.Jobs.Get(0).Id,Job);
+        Assert(adapter.JobVerified(endpoint,token,Job,false).Ok);Assert(adapter.JobVerified(endpoint,token,Job,true).Ok);
+        const opened=adapter.OpenSessionVerified(endpoint,token);Assert(opened.Ok);AssertEq(opened.Handle,Session);
+        const submitted=adapter.SubmitStatementVerified(endpoint,token,Session,"SELECT '茶' AS quoted");Assert(submitted.Ok);AssertEq(submitted.Handle,Operation);
+        Assert(adapter.OperationVerified(endpoint,token,Session,Operation,false).Ok);
+        const waiting=adapter.FetchPageVerified(endpoint,token,Session,Operation,0);Assert(waiting.Ok);AssertEq(waiting.NextToken,0);
+        const data=adapter.FetchPageVerified(endpoint,token,Session,Operation,waiting.NextToken);Assert(data.Ok);AssertEq(data.NextToken,1);
+        const rows=flink.DecodeRows(data.Body,"",2,2,64,1024);Assert(rows.Ok);AssertEq(rows.Rows.Get(0).Cells.Get(0).Integer,9007199254740993);AssertEq(rows.Rows.Get(0).Cells.Get(1).Text,"-123.4500");
+        const eos=adapter.FetchPageVerified(endpoint,token,Session,Operation,data.NextToken);Assert(eos.Ok);AssertEq(eos.Kind,"EOS");AssertEq(eos.NextToken,-1);
+        Assert(adapter.OperationVerified(endpoint,token,Session,Operation,true).Ok);Assert(adapter.CloseSessionVerified(endpoint,token,Session).Ok);
+    }else if(mode=="wrong_page"||mode=="skip_token"){
+        const page=adapter.FetchPageVerified(endpoint,token,Session,Operation,0);Assert(!page.Ok&&page.UnknownOutcome);AssertEq(page.Body.Len(),0);
+    }else if(mode=="wrong_job"){
+        const job=adapter.JobVerified(endpoint,token,Job,false);Assert(!job.Ok&&job.UnknownOutcome);AssertEq(job.Body.Len(),0);
+    }else if(mode=="bad_close"){
+        const closed=adapter.CloseSessionVerified(endpoint,token,Session);Assert(!closed.Ok&&closed.UnknownOutcome);
+    }else if(mode=="bad_id"){
+        const bad=adapter.JobVerified(endpoint,token,"../",false);Assert(!bad.Ok&&!bad.UnknownOutcome);
+    }else{
+        const opened=adapter.OpenSessionVerified(endpoint,token);Assert(!opened.Ok);AssertEq(opened.Handle,"");Assert(!opened.Error.Contains("synthetic-fixture-token")&&!opened.Error.Contains("PRIVATE_SERVER_ERROR"));
+        if(mode=="wrong_ca"||mode=="wrong_name"||mode=="insecure"||mode=="bad_auth"){Assert(!opened.UnknownOutcome);}else{Assert(opened.UnknownOutcome);}
+    }
+    Io.Println("PASS "+mode);
+}

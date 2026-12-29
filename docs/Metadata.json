@@ -187,6 +187,138 @@
         "summary": "将有界 PAYLOAD 页精确物化为标量及 schema 标识。",
         "details": "后续页传入 schema 指纹；区分变更类型，null、字符串、整数、十进制、布尔及原始数字文本。不支持的逻辑类型或嵌套字段拒绝且不返回部分结果。"
       }
+    },
+    {
+      "id": "wang-flink::class:RequestPlan",
+      "en": {
+        "summary": "Owned pure bounded protocol plan; no public raw network dispatcher.",
+        "details": "Build only with exact operation-specific helpers. Mutation and path are determined by plan, never supplied to transport by external callers."
+      },
+      "zh-CN": {
+        "summary": "拥有纯有界协议计划；没有公共原始网络发送器。",
+        "details": "只使用操作专用构造函数，外部调用方不能直接提供任意路径和方法给传输层。"
+      }
+    },
+    {
+      "id": "wang-flink::function:PlanJobs",
+      "en": {
+        "summary": "Prepare exact GET job overview without network.",
+        "details": "Prepare exact GET job overview without network."
+      },
+      "zh-CN": {
+        "summary": "准备精确 GET 作业概览，不联网。",
+        "details": "准备精确 GET 作业概览，不联网。"
+      }
+    },
+    {
+      "id": "wang-flink::function:PlanJob",
+      "en": {
+        "summary": "Prepare exact job detail or checkpoints path.",
+        "details": "Prepare exact job detail or checkpoints path."
+      },
+      "zh-CN": {
+        "summary": "准备精确作业详情或检查点路径。",
+        "details": "准备精确作业详情或检查点路径。"
+      }
+    },
+    {
+      "id": "wang-flink::function:DecodeRestResponse",
+      "en": {
+        "summary": "Validate complete bounded JSON REST response and explicit HTTP failure semantics.",
+        "details": "Validate complete bounded JSON REST response and explicit HTTP failure semantics."
+      },
+      "zh-CN": {
+        "summary": "校验完整有界 JSON REST 响应和明确 HTTP 失败语义。",
+        "details": "校验完整有界 JSON REST 响应和明确 HTTP 失败语义。"
+      }
+    },
+    {
+      "id": "wang-flink::function:DecodeJobDetail",
+      "en": {
+        "summary": "Verify exact job detail identity from an already received bounded reply.",
+        "details": "Verify exact job detail identity from an already received bounded reply."
+      },
+      "zh-CN": {
+        "summary": "从已接收有界响应校验精确作业标识。",
+        "details": "从已接收有界响应校验精确作业标识。"
+      }
+    },
+    {
+      "id": "wang-flink::function:DecodeHandleReceipt",
+      "en": {
+        "summary": "Verify an exact session or operation handle in a bounded receipt.",
+        "details": "Verify an exact session or operation handle in a bounded receipt."
+      },
+      "zh-CN": {
+        "summary": "校验有界回执中的精确会话或操作句柄。",
+        "details": "校验有界回执中的精确会话或操作句柄。"
+      }
+    },
+    {
+      "id": "wang-flink::function:PlanOpenSession",
+      "en": {
+        "summary": "Prepare explicit SQL Gateway v2 open session POST.",
+        "details": "Prepare explicit SQL Gateway v2 open session POST."
+      },
+      "zh-CN": {
+        "summary": "准备显式 SQL Gateway v2 会话 POST。",
+        "details": "准备显式 SQL Gateway v2 会话 POST。"
+      }
+    },
+    {
+      "id": "wang-flink::function:PlanSubmitStatement",
+      "en": {
+        "summary": "Prepare one caller-reviewed SQL statement without network or arbitrary destination.",
+        "details": "Prepare one caller-reviewed SQL statement without network or arbitrary destination."
+      },
+      "zh-CN": {
+        "summary": "准备调用方审阅的 SQL，不联网、不接受任意目标。",
+        "details": "准备调用方审阅的 SQL，不联网、不接受任意目标。"
+      }
+    },
+    {
+      "id": "wang-flink::function:PlanPage",
+      "en": {
+        "summary": "Prepare exact one-page GET with a canonical token and JSON row format.",
+        "details": "Prepare exact one-page GET with a canonical token and JSON row format."
+      },
+      "zh-CN": {
+        "summary": "准备规范 token 和 JSON 行格式的单页 GET。",
+        "details": "准备规范 token 和 JSON 行格式的单页 GET。"
+      }
+    },
+    {
+      "id": "wang-flink::function:DecodeStatusReceipt",
+      "en": {
+        "summary": "Verify explicit known operation status or CLOSED receipt.",
+        "details": "Verify explicit known operation status or CLOSED receipt."
+      },
+      "zh-CN": {
+        "summary": "校验已知操作状态或明确 CLOSED 回执。",
+        "details": "校验已知操作状态或明确 CLOSED 回执。"
+      }
+    },
+    {
+      "id": "wang-flink::function:PlanOperation",
+      "en": {
+        "summary": "Prepare explicit known operation status or close request.",
+        "details": "Prepare explicit known operation status or close request."
+      },
+      "zh-CN": {
+        "summary": "准备明确已知操作状态或关闭请求。",
+        "details": "准备明确已知操作状态或关闭请求。"
+      }
+    },
+    {
+      "id": "wang-flink::function:PlanCloseSession",
+      "en": {
+        "summary": "Prepare explicit session close request, no network.",
+        "details": "Prepare explicit session close request, no network."
+      },
+      "zh-CN": {
+        "summary": "准备显式关闭会话请求，不联网。",
+        "details": "准备显式关闭会话请求，不联网。"
+      }
     }
   ]
 }

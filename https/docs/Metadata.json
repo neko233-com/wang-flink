@@ -1,0 +1,104 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-flink-https::class:Endpoint",
+      "en": {
+        "summary": "Explicit caller-owned TLS endpoint settings.",
+        "details": "Exact trusted origin, name and DER CA plus bounded timeout/wire budget; validated at dispatch."
+      },
+      "zh-CN": {
+        "summary": "调用方拥有的显式 TLS 配置。",
+        "details": "明确可信源、名称和 DER CA、超时与报文预算；发送时校验。"
+      }
+    },
+    {
+      "id": "wang-flink-https::function:NewEndpoint",
+      "en": {
+        "summary": "Construct caller-owned explicit TLS endpoint settings; actual validation before every dispatch.",
+        "details": "Construct caller-owned explicit TLS endpoint settings; actual validation before every dispatch."
+      },
+      "zh-CN": {
+        "summary": "构造调用方拥有的显式 TLS 端点配置，每次发送前校验。",
+        "details": "构造调用方拥有的显式 TLS 端点配置，每次发送前校验。"
+      }
+    },
+    {
+      "id": "wang-flink-https::function:JobsVerified",
+      "en": {
+        "summary": "Read bounded verified job overview through explicitly trusted HTTPS.",
+        "details": "Read bounded verified job overview through explicitly trusted HTTPS."
+      },
+      "zh-CN": {
+        "summary": "通过显式可信 HTTPS 读取有界作业概览。",
+        "details": "通过显式可信 HTTPS 读取有界作业概览。"
+      }
+    },
+    {
+      "id": "wang-flink-https::function:JobVerified",
+      "en": {
+        "summary": "Read verified job detail/checkpoints; no job mutation.",
+        "details": "Read verified job detail/checkpoints; no job mutation."
+      },
+      "zh-CN": {
+        "summary": "读取已验证作业详情或检查点，不修改作业。",
+        "details": "读取已验证作业详情或检查点，不修改作业。"
+      }
+    },
+    {
+      "id": "wang-flink-https::function:OpenSessionVerified",
+      "en": {
+        "summary": "Explicitly open a verified SQL Gateway v2 session once.",
+        "details": "Explicitly open a verified SQL Gateway v2 session once."
+      },
+      "zh-CN": {
+        "summary": "显式打开一次已验证 SQL Gateway v2 会话。",
+        "details": "显式打开一次已验证 SQL Gateway v2 会话。"
+      }
+    },
+    {
+      "id": "wang-flink-https::function:SubmitStatementVerified",
+      "en": {
+        "summary": "Submit one caller-reviewed SQL statement over trusted HTTPS, never automatic replay.",
+        "details": "Submit one caller-reviewed SQL statement over trusted HTTPS, never automatic replay."
+      },
+      "zh-CN": {
+        "summary": "通过可信 HTTPS 提交一次调用方审阅的 SQL，绝不自动重放。",
+        "details": "通过可信 HTTPS 提交一次调用方审阅的 SQL，绝不自动重放。"
+      }
+    },
+    {
+      "id": "wang-flink-https::function:FetchPageVerified",
+      "en": {
+        "summary": "Fetch one verified next page with exact session/operation/token, no implicit polling.",
+        "details": "Fetch one verified next page with exact session/operation/token, no implicit polling."
+      },
+      "zh-CN": {
+        "summary": "获取一页已验证、精确会话操作 token 的结果，不隐式轮询。",
+        "details": "获取一页已验证、精确会话操作 token 的结果，不隐式轮询。"
+      }
+    },
+    {
+      "id": "wang-flink-https::function:OperationVerified",
+      "en": {
+        "summary": "Read status or explicitly close known operation over verified HTTPS.",
+        "details": "Read status or explicitly close known operation over verified HTTPS."
+      },
+      "zh-CN": {
+        "summary": "通过已验证 HTTPS 读取状态或显式关闭已知操作。",
+        "details": "通过已验证 HTTPS 读取状态或显式关闭已知操作。"
+      }
+    },
+    {
+      "id": "wang-flink-https::function:CloseSessionVerified",
+      "en": {
+        "summary": "Explicitly close known session once over verified HTTPS.",
+        "details": "Explicitly close known session once over verified HTTPS."
+      },
+      "zh-CN": {
+        "summary": "通过已验证 HTTPS 显式关闭已知会话一次。",
+        "details": "通过已验证 HTTPS 显式关闭已知会话一次。"
+      }
+    }
+  ]
+}

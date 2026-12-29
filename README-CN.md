@@ -12,3 +12,5 @@
 新增 `DecodeRows`：原始 JSON token 精确读取整数宽度、Decimal38 及保留 FLOAT/DOUBLE 数字文本（不转浮点）；null 与空字符串、缺失明确区分，多页 schema 指纹保持列名/顺序/类型/精度/可空信息一致。限制列128、行1024、总单元16384、正文1MiB；不支持嵌套或不明确类型直接拒绝、无部分输出。实际 Rows3/3 + 原 Flink3/3 VM/native 各通过，独立 peer10/10 各（两页 PAYLOAD，完整12请求）。
 
 精确公共同锁冷安装：Flink9dba1b8 + HTTP1043854 v3 锁，禁用 Git 后嵌套 Rows 测试列表和 VM/native 各3/3，锁未变化。命令 `integration/RunInstalledRows.sh`，未使用真实集群。
+
+可选 [原生 HTTPS 子包](https/README.md)：共享根包的操作专用 Plan/回执校验，无公共任意网络发送器；根包仍不依赖 TLS。实际 Linux x64 合成 TLS1.3 对端19/19、显式会话/分页/关闭，凭据不入日志、不重放，未宣称真实 Flink/SQL 执行或跨平台生产验收。

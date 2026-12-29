@@ -1,0 +1,50 @@
+import flink;
+import https;
+import uri;
+
+pub class Endpoint { Origin:string; DialEndpoint:string; TrustedName:string; CaDer:bytes; TimeoutMs:int32; MaxResponseBytes:int32; }
+// @api Construct caller-owned explicit TLS endpoint settings; actual validation before every dispatch. | 构造调用方拥有的显式 TLS 端点配置，每次发送前校验。
+pub fn NewEndpoint(origin:string,dialEndpoint:string,trustedName:string,caDer:bytes,timeoutMs:int32,maxResponseBytes:int32)->Endpoint{
+    var cert=Bytes.New(0);if(caDer.Len()>0&&caDer.Len()<=16384){cert=caDer.Slice(0,caDer.Len());}
+    return new Endpoint{Origin:origin,DialEndpoint:dialEndpoint,TrustedName:trustedName,CaDer:cert,TimeoutMs:timeoutMs,MaxResponseBytes:maxResponseBytes};
+}
+fn ValidEndpoint(e:Endpoint)->bool{
+    if(e.Origin.Len()<1||e.Origin.Len()>512||e.DialEndpoint.Len()<1||e.DialEndpoint.Len()>21||e.TrustedName.Len()<1||e.TrustedName.Len()>253||e.CaDer.Len()<1||e.CaDer.Len()>16384||e.TimeoutMs<1||e.TimeoutMs>60000||e.MaxResponseBytes<1||e.MaxResponseBytes>1048576){return false;}
+    const address=uri.parse(e.Origin);return address.ok&&address.scheme=="https"&&address.host!=""&&address.path==""&&!address.has_query&&!address.has_fragment&&!e.Origin.Contains("@");
+}
+fn ValidBearer(token:string)->bool{
+    const raw=token.AsBytes();if(raw.Len()>4096){return false;}var padding=false;
+    for i in 0..raw.Len(){const c=raw[i];if(c==61){if(i==0){return false;}padding=true;}else if(padding||!((c>=65&&c<=90)||(c>=97&&c<=122)||(c>=48&&c<=57)||c==45||c==46||c==95||c==126||c==43||c==47)){return false;}}
+    return true;
+}
+fn Failure(reason:string,uncertain:bool,status:int64)->flink.RestResult{return new flink.RestResult{Ok:false,UnknownOutcome:uncertain,HttpStatus:status,Body:Bytes.New(0),Error:reason};}
+// Private by syntax/visibility: no public raw dispatch or arbitrary path/header.
+fn sendVerifiedInternal(e:Endpoint,bearer:string,plan:flink.RequestPlan)->flink.RestResult{
+    if(!plan.Ok){return Failure(plan.Error,false,0);}
+    if(!ValidEndpoint(e)||!ValidBearer(bearer)){return Failure("invalid_endpoint_or_credentials",false,0);}
+    const headers:Map<string,string> = Map.New();headers.Set("Accept","application/json");if(plan.Body.Len()>0){headers.Set("Content-Type","application/json");}if(bearer!=""){headers.Set("Authorization","Bearer "+bearer);}
+    // Trusted TLS host/port validation and handshake occur before application bytes.
+    const response=https.FetchBytesBounded(plan.Method,e.Origin+plan.Target,headers,plan.Body,e.DialEndpoint,e.TrustedName,e.CaDer,e.TimeoutMs,e.MaxResponseBytes);
+    if(!response.TransportOk){return Failure("transport_failure",response.UnknownOutcome,response.Response.Status);}
+    if(response.Response.Headers.Has("content-encoding")&&response.Response.Headers.Get("content-encoding").Trim().ToLower()!="identity"){return Failure("unsupported_response_coding",true,response.Response.Status);}
+    return flink.DecodeRestResponse(response.Response.Status,response.Response.Body,plan.Method!="GET",e.MaxResponseBytes);
+}
+// @api Read bounded verified job overview through explicitly trusted HTTPS. | 通过显式可信 HTTPS 读取有界作业概览。
+pub fn JobsVerified(e:Endpoint,bearer:string,maxJobs:int32)->flink.JobOverview{
+    if(maxJobs<1||maxJobs>1024){return new flink.JobOverview{Ok:false,UnknownOutcome:false,Jobs:List.New(),Error:"invalid_job_limit"};}
+    const r=sendVerifiedInternal(e,bearer,flink.PlanJobs());if(!r.Ok){return new flink.JobOverview{Ok:false,UnknownOutcome:r.UnknownOutcome,Jobs:List.New(),Error:r.Error};}return flink.DecodeJobOverview(r.Body,maxJobs);
+}
+// @api Read verified job detail/checkpoints; no job mutation. | 读取已验证作业详情或检查点，不修改作业。
+pub fn JobVerified(e:Endpoint,bearer:string,jobId:string,checkpoints:bool)->flink.RestResult{return flink.DecodeJobDetail(sendVerifiedInternal(e,bearer,flink.PlanJob(jobId,checkpoints)),jobId,checkpoints);}
+// @api Explicitly open a verified SQL Gateway v2 session once. | 显式打开一次已验证 SQL Gateway v2 会话。
+pub fn OpenSessionVerified(e:Endpoint,bearer:string)->flink.HandleResult{return flink.DecodeHandleReceipt(sendVerifiedInternal(e,bearer,flink.PlanOpenSession()),true);}
+// @api Submit one caller-reviewed SQL statement over trusted HTTPS, never automatic replay. | 通过可信 HTTPS 提交一次调用方审阅的 SQL，绝不自动重放。
+pub fn SubmitStatementVerified(e:Endpoint,bearer:string,session:string,statement:string)->flink.HandleResult{return flink.DecodeHandleReceipt(sendVerifiedInternal(e,bearer,flink.PlanSubmitStatement(session,statement)),false);}
+// @api Fetch one verified next page with exact session/operation/token, no implicit polling. | 获取一页已验证、精确会话操作 token 的结果，不隐式轮询。
+pub fn FetchPageVerified(e:Endpoint,bearer:string,session:string,operation:string,token:int64)->flink.PageResult{
+    const r=sendVerifiedInternal(e,bearer,flink.PlanPage(session,operation,token));if(!r.Ok){return new flink.PageResult{Ok:false,UnknownOutcome:r.UnknownOutcome,Kind:"",NextToken:-1,Body:Bytes.New(0),Error:r.Error};}return flink.DecodePage(r.Body,session,operation,token);
+}
+// @api Read status or explicitly close known operation over verified HTTPS. | 通过已验证 HTTPS 读取状态或显式关闭已知操作。
+pub fn OperationVerified(e:Endpoint,bearer:string,session:string,operation:string,close:bool)->flink.RestResult{return flink.DecodeStatusReceipt(sendVerifiedInternal(e,bearer,flink.PlanOperation(session,operation,close)),close);}
+// @api Explicitly close known session once over verified HTTPS. | 通过已验证 HTTPS 显式关闭已知会话一次。
+pub fn CloseSessionVerified(e:Endpoint,bearer:string,session:string)->flink.RestResult{return flink.DecodeStatusReceipt(sendVerifiedInternal(e,bearer,flink.PlanCloseSession(session)),true);}
