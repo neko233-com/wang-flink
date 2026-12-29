@@ -14,3 +14,5 @@
 精确公共同锁冷安装：Flink9dba1b8 + HTTP1043854 v3 锁，禁用 Git 后嵌套 Rows 测试列表和 VM/native 各3/3，锁未变化。命令 `integration/RunInstalledRows.sh`，未使用真实集群。
 
 可选 [原生 HTTPS 子包](https/README.md)：共享根包的操作专用 Plan/回执校验，无公共任意网络发送器；根包仍不依赖 TLS。实际 Linux x64 合成 TLS1.3 对端19/19、显式会话/分页/关闭，凭据不入日志、不重放，未宣称真实 Flink/SQL 执行或跨平台生产验收。
+
+可选 [HTTPS 子包](https/README.md) 已实际通过官方 bundled stock0 Linux x64 musl 冷安装原生合成19/19；精确四行锁，构建仅Git源码托管，无用户外部归档/编译器，无真实Flink/SQL执行。历史外部归档回执独立。
