@@ -25,11 +25,18 @@ def request(conn,listener):
     if size:assert fields['content-type']=='application/json'
     return method,target,take(conn,size)
 def send(conn,obj):
-    body=json.dumps(obj,separators=(",",":"),ensure_ascii=False).encode();conn.sendall(f"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n".encode()+body)
+    body=obj if isinstance(obj,bytes) else json.dumps(obj,separators=(",",":"),ensure_ascii=False).encode();conn.sendall(f"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n".encode()+body)
+def page(token,kind,second):
+    columns=[{'name':'id','logicalType':{'type':'BIGINT','nullable':False}}, {'name':'price','logicalType':{'type':'DECIMAL','nullable':False,'precision':10,'scale':4}}, {'name':'score','logicalType':{'type':'DOUBLE','nullable':True}}, {'name':'name','logicalType':{'type':'VARCHAR','nullable':True,'length':3}}]
+    if second:columns=[{'logicalType':dict(reversed(list(c['logicalType'].items()))),'name':c['name']} for c in columns]
+    # Send exact numeric JSON lexemes without Python float conversion.
+    fields='[9007199254740993,-123.4500,9223372036854775808,null]' if second else '[9007199254740993,-123.4500,9223372036854775808,"茶"]'
+    body='{"resultType":"PAYLOAD","nextResultUri":'+json.dumps(Q+str(token)+'?rowFormat=JSON')+',"results":{"columns":'+json.dumps(columns,separators=(',',':'))+',"data":[{"kind":'+json.dumps(kind)+',"fields":'+fields+'}]}}'
+    return body.encode()
 def peer(listener,mode,errors):
     try:
         if mode=='happy':
-            steps=[('GET','/jobs/overview',None,{'jobs':[{'jid':J,'name':'茶','state':'RUNNING'}]}),('GET','/jobs/'+J,None,{'jid':J}),('GET','/jobs/'+J+'/checkpoints',None,{'counts':{'completed':0}}),('POST','/v2/sessions',{}, {'sessionHandle':S}),('POST',SP+'/statements',{'statement':"SELECT '茶' AS quoted"},{'operationHandle':O}),('GET',OP+'/status',None,{'status':'RUNNING'}),('GET',Q+'0?rowFormat=JSON',None,{'resultType':'NOT_READY','nextResultUri':Q+'0?rowFormat=JSON'}),('GET',Q+'0?rowFormat=JSON',None,{'resultType':'PAYLOAD','nextResultUri':Q+'1?rowFormat=JSON','results':{'columns':[],'data':[{'kind':'INSERT','fields':[9223372036854775808]}]}}),('GET',Q+'1?rowFormat=JSON',None,{'resultType':'EOS','nextResultUri':None}),('DELETE',OP+'/close',None,{'status':'CLOSED'}),('DELETE',SP,None,{'status':'CLOSED'})]
+            steps=[('GET','/jobs/overview',None,{'jobs':[{'jid':J,'name':'茶','state':'RUNNING'}]}),('GET','/jobs/'+J,None,{'jid':J}),('GET','/jobs/'+J+'/checkpoints',None,{'counts':{'completed':0}}),('POST','/v2/sessions',{}, {'sessionHandle':S}),('POST',SP+'/statements',{'statement':"SELECT '茶' AS quoted"},{'operationHandle':O}),('GET',OP+'/status',None,{'status':'RUNNING'}),('GET',Q+'0?rowFormat=JSON',None,{'resultType':'NOT_READY','nextResultUri':Q+'0?rowFormat=JSON'}),('GET',Q+'0?rowFormat=JSON',None,page(1,'INSERT',False)),('GET',Q+'1?rowFormat=JSON',None,page(2,'UPDATE_AFTER',True)),('GET',Q+'2?rowFormat=JSON',None,{'resultType':'EOS','nextResultUri':None}),('DELETE',OP+'/close',None,{'status':'CLOSED'}),('DELETE',SP,None,{'status':'CLOSED'})]
             for method,target,body,reply in steps:
                 conn,_=listener.accept()
                 with conn:

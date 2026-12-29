@@ -176,6 +176,17 @@
         "summary": "显式释放一个已知合成会话一次。",
         "details": "显式释放一个已知合成会话一次。"
       }
+    },
+    {
+      "id": "wang-flink::function:DecodeRows",
+      "en": {
+        "summary": "Materialize a bounded scalar PAYLOAD page with exact numeric lexemes and schema identity.",
+        "details": "Use returned schema fingerprint on later pages; inspect row kind and explicit null/string/integer/decimal/boolean/NumberText. Unsupported logical or nested fields reject without partial results."
+      },
+      "zh-CN": {
+        "summary": "将有界 PAYLOAD 页精确物化为标量及 schema 标识。",
+        "details": "后续页传入 schema 指纹；区分变更类型，null、字符串、整数、十进制、布尔及原始数字文本。不支持的逻辑类型或嵌套字段拒绝且不返回部分结果。"
+      }
     }
   ]
 }

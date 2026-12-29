@@ -8,3 +8,5 @@
 - `OperationLocal`、`CloseSessionLocal`：调用方显式读取状态或关闭已知句柄，关闭响应必须为 CLOSED；不自动重试不确定的结果。
 
 实际 Mac 1.0.10 VM/native 各 3/3，独立 TCP 回环各 10/10（含 11 请求完整会话生命周期）。限制 1 MiB 报文、24 层 JSON、仅 127.0.0.1，无凭据/TLS/真实服务/跨平台/生产声明。 [中文 API](docs/api/zh-CN/index.html) / [English API](docs/api/en/index.html)。请见英文 README 的精确源锁和测试命令。
+
+新增 `DecodeRows`：原始 JSON token 精确读取整数宽度、Decimal38 及保留 FLOAT/DOUBLE 数字文本（不转浮点）；null 与空字符串、缺失明确区分，多页 schema 指纹保持列名/顺序/类型/精度/可空信息一致。限制列128、行1024、总单元16384、正文1MiB；不支持嵌套或不明确类型直接拒绝、无部分输出。实际 Rows3/3 + 原 Flink3/3 VM/native 各通过，独立 peer10/10 各（两页 PAYLOAD，完整12请求）。

@@ -1,0 +1,132 @@
+// Lossless bounded scalar SQL Gateway v2 row materialization from raw JSON.
+import jsonwire;
+import utf8;
+
+pub class Column { Name:string; LogicalType:string; Nullable:bool; Precision:int32; Scale:int32; Length:int64; }
+pub class Cell { Kind:string; Text:string; HasInteger:bool; Integer:int64; Boolean:bool; }
+pub class Row { Kind:string; Cells:List<Cell>; }
+pub class RowResult { Ok:bool; Error:string; SchemaFingerprint:string; Columns:List<Column>; Rows:List<Row>; CellCount:int32; CellBytes:int32; }
+class Member { Name:string; Index:int32; }
+class Members { Ok:bool; Values:List<Member>; }
+class Items { Ok:bool; Values:List<int32>; }
+class TextResult { Ok:bool; Value:string; }
+class ColumnResult { Ok:bool; Value:Column; }
+class CellResult { Ok:bool; Value:Cell; Bytes:int32; }
+fn Failed(reason:string)->RowResult{return new RowResult{Ok:false,Error:reason,SchemaFingerprint:"",Columns:List.New(),Rows:List.New(),CellCount:0,CellBytes:0};}
+fn InvalidMembers()->Members{return new Members{Ok:false,Values:List.New()};}
+fn InvalidItems()->Items{return new Items{Ok:false,Values:List.New()};}
+fn TextFailure()->TextResult{return new TextResult{Ok:false,Value:""};}
+fn ColumnFailure()->ColumnResult{return new ColumnResult{Ok:false,Value:new Column{Name:"",LogicalType:"",Nullable:false,Precision:0,Scale:0,Length:0}};}
+fn CellFailure()->CellResult{return new CellResult{Ok:false,Value:new Cell{Kind:"",Text:"",HasInteger:false,Integer:0,Boolean:false},Bytes:0};}
+fn EndValue(scan:jsonwire.Scan,start:int32)->int32{
+    if(start<0||start>=scan.tokens.Len()){return -1;}
+    const kind=scan.tokens.Get(start).kind;if(kind!="object_start"&&kind!="array_start"){return start+1;}
+    var depth:int32=0;var i=start;
+    while(i<scan.tokens.Len()){
+        const t=scan.tokens.Get(i).kind;if(t=="object_start"||t=="array_start"){depth+=1;}else if(t=="object_end"||t=="array_end"){depth-=1;if(depth==0){return i+1;}}
+        i+=1;
+    }return -1;
+}
+fn Text(scan:jsonwire.Scan,index:int32,limit:int32)->TextResult{
+    if(index<0||index>=scan.tokens.Len()){return TextFailure();}const token=scan.tokens.Get(index);
+    if(token.kind!="string"&&token.kind!="key"){return TextFailure();}
+    const decoded=jsonwire.decode_string_window(scan.data,token.start,token.end-token.start,1048576,limit);
+    if(!decoded.ok){return TextFailure();}return new TextResult{Ok:true,Value:decoded.data.AsString()};
+}
+fn Object(scan:jsonwire.Scan,start:int32,maxKeys:int32)->Members{
+    if(start<0||start>=scan.tokens.Len()||scan.tokens.Get(start).kind!="object_start"){return InvalidMembers();}
+    const result:List<Member> = List.New();var i=start+1;
+    while(i<scan.tokens.Len()){
+        if(scan.tokens.Get(i).kind=="object_end"){return new Members{Ok:true,Values:result};}
+        if(result.Len()>=maxKeys||i+2>=scan.tokens.Len()||scan.tokens.Get(i).kind!="key"||scan.tokens.Get(i+1).kind!="colon"){return InvalidMembers();}
+        const key=Text(scan,i,256);if(!key.Ok){return InvalidMembers();}
+        result.Push(new Member{Name:key.Value,Index:i+2});i=EndValue(scan,i+2);if(i<0||i>=scan.tokens.Len()){return InvalidMembers();}
+        if(scan.tokens.Get(i).kind=="comma"){i+=1;}else if(scan.tokens.Get(i).kind!="object_end"){return InvalidMembers();}
+    }return InvalidMembers();
+}
+fn Array(scan:jsonwire.Scan,start:int32,maxItems:int32)->Items{
+    if(start<0||start>=scan.tokens.Len()||scan.tokens.Get(start).kind!="array_start"){return InvalidItems();}
+    const result:List<int32> = List.New();var i=start+1;
+    while(i<scan.tokens.Len()){
+        if(scan.tokens.Get(i).kind=="array_end"){return new Items{Ok:true,Values:result};}
+        if(result.Len()>=maxItems){return InvalidItems();}result.Push(i);i=EndValue(scan,i);if(i<0||i>=scan.tokens.Len()){return InvalidItems();}
+        if(scan.tokens.Get(i).kind=="comma"){i+=1;}else if(scan.tokens.Get(i).kind!="array_end"){return InvalidItems();}
+    }return InvalidItems();
+}
+fn Find(object:Members,name:string)->int32{for i in 0..object.Values.Len(){const v=object.Values.Get(i);if(v.Name==name){return v.Index;}}return -1;}
+fn ExactInteger(scan:jsonwire.Scan,index:int32)->jsonwire.Integer{
+    if(index<0||index>=scan.tokens.Len()||scan.tokens.Get(index).kind!="number"){return new jsonwire.Integer{ok:false,code:"invalid_integer",value:0};}
+    const t=scan.tokens.Get(index);return jsonwire.read_i64_window(scan.data,t.start,t.end-t.start);
+}
+fn IntegerType(t:string)->bool{return t=="TINYINT"||t=="SMALLINT"||t=="INTEGER"||t=="BIGINT";}
+fn StringType(t:string)->bool{return t=="CHAR"||t=="VARCHAR"||t=="STRING";}
+fn ColumnFrom(scan:jsonwire.Scan,index:int32)->ColumnResult{
+    const object=Object(scan,index,2);if(!object.Ok||object.Values.Len()!=2){return ColumnFailure();}
+    const name=Text(scan,Find(object,"name"),256);if(!name.Ok||name.Value==""){return ColumnFailure();}
+    const logical=Object(scan,Find(object,"logicalType"),4);if(!logical.Ok){return ColumnFailure();}
+    const t=Text(scan,Find(logical,"type"),32);const nullableIndex=Find(logical,"nullable");if(!t.Ok||nullableIndex<0){return ColumnFailure();}
+    const nullKind=scan.tokens.Get(nullableIndex).kind;if(nullKind!="true"&&nullKind!="false"){return ColumnFailure();}
+    var precision:int32=0;var scale:int32=0;var length:int64=0;
+    if(t.Value=="DECIMAL"){
+        if(logical.Values.Len()!=4){return ColumnFailure();}const p=ExactInteger(scan,Find(logical,"precision"));const s=ExactInteger(scan,Find(logical,"scale"));
+        if(!p.ok||!s.ok||p.value<1||p.value>38||s.value<0||s.value>p.value){return ColumnFailure();}precision=p.value as int32;scale=s.value as int32;
+    }else if(t.Value=="CHAR"||t.Value=="VARCHAR"){
+        if(logical.Values.Len()!=3){return ColumnFailure();}const n=ExactInteger(scan,Find(logical,"length"));if(!n.ok||n.value<1||n.value>2147483647){return ColumnFailure();}length=n.value;
+    }else{
+        if(logical.Values.Len()!=2||(!IntegerType(t.Value)&&t.Value!="STRING"&&t.Value!="BOOLEAN"&&t.Value!="FLOAT"&&t.Value!="DOUBLE")){return ColumnFailure();}
+    }
+    return new ColumnResult{Ok:true,Value:new Column{Name:name.Value,LogicalType:t.Value,Nullable:nullKind=="true",Precision:precision,Scale:scale,Length:length}};
+}
+fn ExactDecimal(raw:bytes,precision:int32,scale:int32)->bool{
+    if(raw.Len()<1||raw.Len()>41){return false;}var i:int32=0;if(raw[0]==45){i=1;}if(i>=raw.Len()){return false;}
+    const first=i;var integral:int32=0;while(i<raw.Len()&&raw[i]>=48&&raw[i]<=57){integral+=1;i+=1;}
+    if(integral<1||(integral>1&&raw[first]==48)){return false;}if(integral==1&&raw[first]==48){integral=0;}
+    var fraction:int32=0;if(i<raw.Len()&&raw[i]==46){i+=1;while(i<raw.Len()&&raw[i]>=48&&raw[i]<=57){fraction+=1;i+=1;}if(fraction==0){return false;}}
+    return i==raw.Len()&&integral<=precision-scale&&fraction<=scale;
+}
+fn ScalarCount(raw:bytes)->int64{var count:int64=0;for i in 0..raw.Len(){if(raw[i]<128||raw[i]>=192){count+=1;}}return count;}
+fn CellFrom(scan:jsonwire.Scan,index:int32,column:Column,limit:int32)->CellResult{
+    const token=scan.tokens.Get(index);const kind=token.kind;const logical=column.LogicalType;
+    if(kind=="null"){if(!column.Nullable){return CellFailure();}return new CellResult{Ok:true,Value:new Cell{Kind:"Null",Text:"",HasInteger:false,Integer:0,Boolean:false},Bytes:0};}
+    if(StringType(logical)){
+        if(kind!="string"){return CellFailure();}const value=Text(scan,index,limit);if(!value.Ok){return CellFailure();}
+        const raw=value.Value.AsBytes();if(raw.Len()>limit||(column.Length>0&&ScalarCount(raw)>column.Length)){return CellFailure();}
+        return new CellResult{Ok:true,Value:new Cell{Kind:"String",Text:value.Value,HasInteger:false,Integer:0,Boolean:false},Bytes:raw.Len()};
+    }
+    if(logical=="BOOLEAN"){
+        if(kind!="true"&&kind!="false"||kind.Len()>limit){return CellFailure();}return new CellResult{Ok:true,Value:new Cell{Kind:"Boolean",Text:kind,HasInteger:false,Integer:0,Boolean:kind=="true"},Bytes:kind.Len()};
+    }
+    if(kind!="number"||token.end-token.start>limit||token.end-token.start>128){return CellFailure();}
+    const raw=scan.data.Slice(token.start,token.end);const text=raw.AsString();
+    if(IntegerType(logical)){
+        const n=ExactInteger(scan,index);if(!n.ok){return CellFailure();}
+        if((logical=="TINYINT"&&(n.value< -128||n.value>127))||(logical=="SMALLINT"&&(n.value< -32768||n.value>32767))||(logical=="INTEGER"&&(n.value< -2147483648||n.value>2147483647))){return CellFailure();}
+        return new CellResult{Ok:true,Value:new Cell{Kind:"Integer",Text:text,HasInteger:true,Integer:n.value,Boolean:false},Bytes:raw.Len()};
+    }
+    if(logical=="DECIMAL"){
+        if(!ExactDecimal(raw,column.Precision,column.Scale)){return CellFailure();}return new CellResult{Ok:true,Value:new Cell{Kind:"Decimal",Text:text,HasInteger:false,Integer:0,Boolean:false},Bytes:raw.Len()};
+    }
+    // FLOAT/DOUBLE exposed only as original valid JSON number lexeme. No coercion.
+    return new CellResult{Ok:true,Value:new Cell{Kind:"NumberText",Text:text,HasInteger:false,Integer:0,Boolean:false},Bytes:raw.Len()};
+}
+// @api Materialize one bounded PAYLOAD row page with exact scalar types, schema identity and no partial result. | 将单页 PAYLOAD 物化为有界精确标量、schema 标识；拒绝时不返回部分结果。
+pub fn Decode(body:bytes,expectedSchema:string,maxColumns:int32,maxRows:int32,maxCellBytes:int32,maxTotalCellBytes:int32)->RowResult{
+    if(maxColumns<1||maxColumns>128||maxRows<1||maxRows>1024||maxCellBytes<1||maxCellBytes>65536||maxTotalCellBytes<1||maxTotalCellBytes>1048576||body.Len()<2||body.Len()>1048576||!utf8.valid(body)){return Failed("invalid_row_limits");}
+    const scan=jsonwire.scan_unique_keys_window(body,0,body.Len(),1048576,24,32768,512);if(!scan.ok){return Failed("invalid_row_json");}
+    const root=Object(scan,0,64);const kind=Text(scan,Find(root,"resultType"),32);if(!root.Ok||!kind.Ok||kind.Value!="PAYLOAD"){return Failed("expected_payload");}
+    const results=Object(scan,Find(root,"results"),8);if(!results.Ok||results.Values.Len()!=2){return Failed("invalid_results");}
+    const columnTokens=Array(scan,Find(results,"columns"),maxColumns);const rowTokens=Array(scan,Find(results,"data"),maxRows);if(!columnTokens.Ok||!rowTokens.Ok||columnTokens.Values.Len()==0){return Failed("row_or_column_limit");}
+    if(rowTokens.Values.Len()>16384/columnTokens.Values.Len()){return Failed("cell_count_limit");}
+    const columns:List<Column> = List.New();const names:Set<string> = Set.New();var schema="flink-scalar-schema/v1\n";
+    for i in 0..columnTokens.Values.Len(){const c=ColumnFrom(scan,columnTokens.Values.Get(i));if(!c.Ok||names.Has(c.Value.Name)){return Failed("unsupported_or_duplicate_column");}names.Add(c.Value.Name);columns.Push(c.Value);schema+=ToString(c.Value.Name.AsBytes().Len())+":"+c.Value.Name+":"+c.Value.LogicalType+":"+ToString(c.Value.Nullable)+":"+ToString(c.Value.Precision)+":"+ToString(c.Value.Scale)+":"+ToString(c.Value.Length)+";";}
+    const fingerprint=Crypto.Sha256(schema);if(expectedSchema!=""&&expectedSchema!=fingerprint){return Failed("schema_changed");}
+    const output:List<Row> = List.New();var totalBytes:int32=0;
+    for i in 0..rowTokens.Values.Len(){
+        const row=Object(scan,rowTokens.Values.Get(i),2);if(!row.Ok||row.Values.Len()!=2){return Failed("invalid_row_shape");}
+        const tag=Text(scan,Find(row,"kind"),32);if(!tag.Ok||(tag.Value!="INSERT"&&tag.Value!="UPDATE_BEFORE"&&tag.Value!="UPDATE_AFTER"&&tag.Value!="DELETE")){return Failed("unknown_row_kind");}
+        const fields=Array(scan,Find(row,"fields"),columns.Len());if(!fields.Ok||fields.Values.Len()!=columns.Len()){return Failed("row_width_mismatch");}
+        const cells:List<Cell> = List.New();for j in 0..fields.Values.Len(){const c=CellFrom(scan,fields.Values.Get(j),columns.Get(j),maxCellBytes);if(!c.Ok){return Failed("invalid_or_unsupported_cell");}if(c.Bytes>maxTotalCellBytes-totalBytes){return Failed("cell_byte_limit");}totalBytes+=c.Bytes;cells.Push(c.Value);}
+        output.Push(new Row{Kind:tag.Value,Cells:cells});
+    }
+    return new RowResult{Ok:true,Error:"",SchemaFingerprint:fingerprint,Columns:columns,Rows:output,CellCount:columns.Len()*output.Len(),CellBytes:totalBytes};
+}

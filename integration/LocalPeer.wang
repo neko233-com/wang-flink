@@ -13,7 +13,9 @@ fn main(){
         Assert(flink.OperationLocal(endpoint,Session,Operation,false,2000,4096).Ok);
         const waiting=flink.FetchPageLocal(endpoint,Session,Operation,0,2000,4096);Assert(waiting.Ok);AssertEq(waiting.Kind,"NOT_READY");AssertEq(waiting.NextToken,0);
         const data=flink.FetchPageLocal(endpoint,Session,Operation,waiting.NextToken,2000,4096);Assert(data.Ok);AssertEq(data.Kind,"PAYLOAD");AssertEq(data.NextToken,1);Assert(data.Body.AsString().Contains("9223372036854775808"));
-        const eos=flink.FetchPageLocal(endpoint,Session,Operation,data.NextToken,2000,4096);Assert(eos.Ok);AssertEq(eos.Kind,"EOS");AssertEq(eos.NextToken,-1);
+        const rows=flink.DecodeRows(data.Body,"",4,2,64,1024);Assert(rows.Ok);AssertEq(rows.Rows.Len(),1);const cells=rows.Rows.Get(0).Cells;AssertEq(cells.Get(0).Integer,9007199254740993);AssertEq(cells.Get(1).Text,"-123.4500");AssertEq(cells.Get(2).Kind,"NumberText");AssertEq(cells.Get(2).Text,"9223372036854775808");AssertEq(cells.Get(3).Text,"茶");
+        const second=flink.FetchPageLocal(endpoint,Session,Operation,data.NextToken,2000,4096);Assert(second.Ok);AssertEq(second.NextToken,2);const nextRows=flink.DecodeRows(second.Body,rows.SchemaFingerprint,4,2,64,1024);Assert(nextRows.Ok);AssertEq(nextRows.SchemaFingerprint,rows.SchemaFingerprint);AssertEq(nextRows.Rows.Get(0).Kind,"UPDATE_AFTER");AssertEq(nextRows.Rows.Get(0).Cells.Get(3).Kind,"Null");
+        const eos=flink.FetchPageLocal(endpoint,Session,Operation,second.NextToken,2000,4096);Assert(eos.Ok);AssertEq(eos.Kind,"EOS");AssertEq(eos.NextToken,-1);
         Assert(flink.OperationLocal(endpoint,Session,Operation,true,2000,4096).Ok);Assert(flink.CloseSessionLocal(endpoint,Session,2000,4096).Ok);
     }else if(mode=="redirect"||mode=="duplicate"||mode=="truncated"||mode=="timeout"||mode=="overcap"){
         var timeout:int32=1500;if(mode=="timeout"){timeout=100;}var cap:int32=4096;if(mode=="overcap"){cap=128;}

@@ -1,6 +1,7 @@
 import http;
 import jsonwire;
 import utf8;
+import "Rows.wang" as rows;
 
 pub class RestResult { Ok:bool; UnknownOutcome:bool; HttpStatus:int64; Body:bytes; Error:string; }
 pub class JobSummary { Id:string; Name:string; State:string; }
@@ -123,3 +124,6 @@ pub fn OperationLocal(endpoint:string,session:string,operation:string,close:bool
 pub fn CloseSessionLocal(endpoint:string,session:string,timeoutMs:int32,maxBytes:int32)->RestResult{
     if(!ValidHandle(session)){return BadRest("invalid_handle",false,0);}return ConfirmStatus(Request(endpoint,"DELETE",SessionPath(session),Bytes.New(0),timeoutMs,maxBytes),true);
 }
+
+// @api Decode one bounded PAYLOAD with exact materialized scalar cells and reusable schema identity. | 解码单页 PAYLOAD 为有界精确标量及可复用 schema 标识。
+pub fn DecodeRows(body:bytes,expectedSchema:string,maxColumns:int32,maxRows:int32,maxCellBytes:int32,maxTotalCellBytes:int32)->rows.RowResult{return rows.Decode(body,expectedSchema,maxColumns,maxRows,maxCellBytes,maxTotalCellBytes);}
