@@ -3,7 +3,7 @@ name: wang-flink
 description: Bounded Flink monitoring and explicit SQL Gateway v2 lifecycle helper for synthetic loopback diagnostics in Wang.
 ---
 
-Read `wang.toml`, `wang.lock`, `src/Lib.wang`, `README.md`, `PLAN.md`. Exact wang-http pin `10438542735efc1cada32c6839fe6da36e35032d`. `import flink;` after reviewed exact app lock.
+Read `wang.toml`, `wang.lock`, `src/Lib.wang`, `README.md`, `PLAN.md`. Exact wang-http pin `10438542735efc1cada32c6839fe6da36e35032d`. `import Flink;` after reviewed exact app lock.
 
 - `JobsLocal`, `DecodeJobOverview`, `JobLocal`: bounded read-only monitoring, exact job IDs/known states, detail identity and raw JSON; `ValidJobId` and `ValidHandle` enforce syntax only, not authentication.
 - `OpenSessionLocal` then `SubmitStatementLocal` for explicit synthetic local SQL, validated UUID handles, no unsafe SQL or real service; no automatic replay.
@@ -15,3 +15,5 @@ Read `wang.toml`, `wang.lock`, `src/Lib.wang`, `README.md`, `PLAN.md`. Exact wan
 - Optional `wang-flink/https` reuses root pure `PlanJobs`, `PlanJob`, `PlanOpenSession`, `PlanSubmitStatement`, `PlanPage`, `PlanOperation`, `PlanCloseSession` and checked `DecodeRestResponse`, `DecodeJobDetail`, `DecodeHandleReceipt`, `DecodeStatusReceipt`; no arbitrary raw transport dispatch (external private compile rejects). Read child skill `.agents/skills/wang-flink-https/SKILL.md` under `https/` for explicit verified native TLS and actual synthetic19/19. Root remains TLS-free. No real cluster, job deployment/cancel or automatic replay.
 
 - Official optional HTTPS child actual stock0 native cold19/19 synthetic on amd64 guest, compiler-owned TLS; no external archive/toolchain, Git-only custody. See child exact receipt.
+
+- Exact canonical current source 2024d7935841499862af7a997b5fc69231012107, HTTP efa2511; CWANG=0 strict retirement19f primary root 8/8 local VM actual and HTTPS local graph 11/366/62 ownership clean. Historical native/cloud/service proofs stay version-scoped.

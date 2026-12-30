@@ -11,3 +11,5 @@ Read `https/README.md`, `https/wang.toml`, `https/src/Lib.wang`, root skill. Exa
 Exact cold public four-row graph strict and private dispatch rejections passed, lock/source in README; native peer19/19 is separate reviewed staged-source actual proof.
 
 - Actual bundled stock0 exact cold source0f23474 + HTTP1043854, v3 four-row immutable lock, strict13/433/69 and external private2; native static amd64 guest on AArch64 Kiri all19/19 synthetic TLS1.3/ALPN. No external archive or compiler/toolchain. Historical archive receipt separate.
+
+- Exact canonical current source 2024d7935841499862af7a997b5fc69231012107, HTTP efa2511; CWANG=0 strict retirement19f primary root 8/8 local VM actual and HTTPS local graph 11/366/62 ownership clean. Historical native/cloud/service proofs stay version-scoped.
