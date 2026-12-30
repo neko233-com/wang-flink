@@ -38,3 +38,8 @@ external archive receipt or a physical x64 throughput/platform claim.
 ## Canonical migration receipt
 
 Current source requires PascalCase aliases `Flink`, `FlinkHttps`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 8/8 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/366/62 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
+
+## Exact canonical installed receipt
+
+Current immutable public source 2024d7935841499862af7a997b5fc69231012107, exact application v3 lock 15fc0f086227358b90a44062665b81b8c025c1e607e9c7f51ae06c1604862e6b unchanged, strict retirement19f2689 CWANG=0 Git-only PATH with network denied after acquisition: ok: 12 module(s), 367 function(s), 62 struct(s); ownership: ok (single-owner model). No actual live service/new native claim.
+Locked direct package API regenerated: {"curated": 9, "entries": 12, "omittedGlobalDeclarations": 0, "structuralOnly": 3}.
