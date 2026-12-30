@@ -16,3 +16,7 @@
 可选 [原生 HTTPS 子包](https/README.md)：共享根包的操作专用 Plan/回执校验，无公共任意网络发送器；根包仍不依赖 TLS。实际 Linux x64 合成 TLS1.3 对端19/19、显式会话/分页/关闭，凭据不入日志、不重放，未宣称真实 Flink/SQL 执行或跨平台生产验收。
 
 可选 [HTTPS 子包](https/README.md) 已实际通过官方 bundled stock0 Linux x64 musl 冷安装原生合成19/19；精确四行锁，构建仅Git源码托管，无用户外部归档/编译器，无真实Flink/SQL执行。历史外部归档回执独立。
+
+## Canonical migration receipt
+
+Current source requires PascalCase aliases `Flink`, `FlinkHttps`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 8/8 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/366/62 ownership clean. No actual cloud/service or new native/TLS peer acceptance.

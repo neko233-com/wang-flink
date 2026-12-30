@@ -1,25 +1,25 @@
-import "../src/Lib.wang" as flink;
+import "../src/Lib.wang" as Flink;
 const Session:string="12345678-1234-1234-1234-123456789abc";
 const Operation:string="abcdef01-1234-1234-1234-123456789abc";
 const Job:string="0123456789abcdef0123456789abcdef";
 @Test
 fn ExactPlanAndNoArbitraryTarget(){
-    const jobs=flink.PlanJobs();Assert(jobs.Ok);AssertEq(jobs.Method,"GET");AssertEq(jobs.Target,"/jobs/overview");AssertEq(jobs.Body.Len(),0);
-    const details=flink.PlanJob(Job,true);Assert(details.Ok);AssertEq(details.Target,"/jobs/"+Job+"/checkpoints");Assert(!flink.PlanJob("../",false).Ok);
-    const open=flink.PlanOpenSession();Assert(open.Ok);AssertEq(open.Method,"POST");AssertEq(open.Target,"/v2/sessions");
-    const submitted=flink.PlanSubmitStatement(Session,"SELECT '茶' AS x");Assert(submitted.Ok);AssertEq(submitted.Target,"/v2/sessions/"+Session+"/statements");AssertEq(Json.AsString(Json.Get(Json.Parse(submitted.Body.AsString()),"statement")),"SELECT '茶' AS x");
-    Assert(!flink.PlanSubmitStatement("../","SELECT 1").Ok);Assert(!flink.PlanSubmitStatement(Session,"").Ok);
-    const next=flink.PlanPage(Session,Operation,9223372036854775807);Assert(next.Ok);Assert(next.Target.EndsWith("/result/9223372036854775807?rowFormat=JSON"));Assert(!flink.PlanPage(Session,Operation,-1).Ok);
-    AssertEq(flink.PlanOperation(Session,Operation,true).Method,"DELETE");AssertEq(flink.PlanCloseSession(Session).Target,"/v2/sessions/"+Session);Assert(!flink.PlanCloseSession("../").Ok);
+    const jobs=Flink.PlanJobs();Assert(jobs.Ok);AssertEq(jobs.Method,"GET");AssertEq(jobs.Target,"/jobs/overview");AssertEq(jobs.Body.Len(),0);
+    const details=Flink.PlanJob(Job,true);Assert(details.Ok);AssertEq(details.Target,"/jobs/"+Job+"/checkpoints");Assert(!Flink.PlanJob("../",false).Ok);
+    const open=Flink.PlanOpenSession();Assert(open.Ok);AssertEq(open.Method,"POST");AssertEq(open.Target,"/v2/sessions");
+    const submitted=Flink.PlanSubmitStatement(Session,"SELECT '茶' AS x");Assert(submitted.Ok);AssertEq(submitted.Target,"/v2/sessions/"+Session+"/statements");AssertEq(Json.AsString(Json.Get(Json.Parse(submitted.Body.AsString()),"statement")),"SELECT '茶' AS x");
+    Assert(!Flink.PlanSubmitStatement("../","SELECT 1").Ok);Assert(!Flink.PlanSubmitStatement(Session,"").Ok);
+    const next=Flink.PlanPage(Session,Operation,9223372036854775807);Assert(next.Ok);Assert(next.Target.EndsWith("/result/9223372036854775807?rowFormat=JSON"));Assert(!Flink.PlanPage(Session,Operation,-1).Ok);
+    AssertEq(Flink.PlanOperation(Session,Operation,true).Method,"DELETE");AssertEq(Flink.PlanCloseSession(Session).Target,"/v2/sessions/"+Session);Assert(!Flink.PlanCloseSession("../").Ok);
 }
 @Test
 fn ExactReceiptAndUnknownRules(){
-    const bad=flink.DecodeRestResponse(500,"PRIVATE_SERVER_ERROR".AsBytes(),true,4096);Assert(!bad.Ok&&bad.UnknownOutcome);AssertEq(bad.Body.Len(),0);Assert(!bad.Error.Contains("PRIVATE_SERVER_ERROR"));
-    Assert(!flink.DecodeRestResponse(404,Bytes.New(0),false,4096).UnknownOutcome);
-    Assert(flink.DecodeRestResponse(200,r#"{"status":"CLOSED","st\u0061tus":"CLOSED"}"#.AsBytes(),true,4096).UnknownOutcome);
-    const close=flink.DecodeRestResponse(200,r#"{"status":"CLOSED"}"#.AsBytes(),true,4096);Assert(flink.DecodeStatusReceipt(close,true).Ok);
-    const wrong=flink.DecodeRestResponse(200,r#"{"status":"RUNNING"}"#.AsBytes(),true,4096);Assert(!flink.DecodeStatusReceipt(wrong,true).Ok);
-    const malformed=new flink.RestResult{Ok:true,UnknownOutcome:false,HttpStatus:200,Body:r#"{"sessionHandle":"12345678-1234-1234-1234-123456789abc","sessionHandle":"12345678-1234-1234-1234-123456789abc"}"#.AsBytes(),Error:""};Assert(!flink.DecodeHandleReceipt(malformed,true).Ok);
-    const handle=flink.DecodeRestResponse(200,r#"{"sessionHandle":"12345678-1234-1234-1234-123456789abc"}"#.AsBytes(),true,4096);AssertEq(flink.DecodeHandleReceipt(handle,true).Handle,Session);Assert(!flink.DecodeHandleReceipt(handle,false).Ok);
-    const job=flink.DecodeRestResponse(200,r#"{"jid":"0123456789abcdef0123456789abcdef"}"#.AsBytes(),false,4096);Assert(flink.DecodeJobDetail(job,Job,false).Ok);Assert(!flink.DecodeJobDetail(job,"ffffffffffffffffffffffffffffffff",false).Ok);
+    const bad=Flink.DecodeRestResponse(500,"PRIVATE_SERVER_ERROR".AsBytes(),true,4096);Assert(!bad.Ok&&bad.UnknownOutcome);AssertEq(bad.Body.Len(),0);Assert(!bad.Error.Contains("PRIVATE_SERVER_ERROR"));
+    Assert(!Flink.DecodeRestResponse(404,Bytes.New(0),false,4096).UnknownOutcome);
+    Assert(Flink.DecodeRestResponse(200,r#"{"status":"CLOSED","st\u0061tus":"CLOSED"}"#.AsBytes(),true,4096).UnknownOutcome);
+    const close=Flink.DecodeRestResponse(200,r#"{"status":"CLOSED"}"#.AsBytes(),true,4096);Assert(Flink.DecodeStatusReceipt(close,true).Ok);
+    const wrong=Flink.DecodeRestResponse(200,r#"{"status":"RUNNING"}"#.AsBytes(),true,4096);Assert(!Flink.DecodeStatusReceipt(wrong,true).Ok);
+    const malformed=new Flink.RestResult{Ok:true,UnknownOutcome:false,HttpStatus:200,Body:r#"{"sessionHandle":"12345678-1234-1234-1234-123456789abc","sessionHandle":"12345678-1234-1234-1234-123456789abc"}"#.AsBytes(),Error:""};Assert(!Flink.DecodeHandleReceipt(malformed,true).Ok);
+    const handle=Flink.DecodeRestResponse(200,r#"{"sessionHandle":"12345678-1234-1234-1234-123456789abc"}"#.AsBytes(),true,4096);AssertEq(Flink.DecodeHandleReceipt(handle,true).Handle,Session);Assert(!Flink.DecodeHandleReceipt(handle,false).Ok);
+    const job=Flink.DecodeRestResponse(200,r#"{"jid":"0123456789abcdef0123456789abcdef"}"#.AsBytes(),false,4096);Assert(Flink.DecodeJobDetail(job,Job,false).Ok);Assert(!Flink.DecodeJobDetail(job,"ffffffffffffffffffffffffffffffff",false).Ok);
 }

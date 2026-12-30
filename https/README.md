@@ -34,3 +34,7 @@ duplicate/status/coding/cap/truncated/timeout and scoped page/token/job/close/ha
 No real Flink, remote SQL execution or automatic replay. No user credentials.
 This is the stock0 acceptance for this exact native consumer, not the historical
 external archive receipt or a physical x64 throughput/platform claim.
+
+## Canonical migration receipt
+
+Current source requires PascalCase aliases `Flink`, `FlinkHttps`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 8/8 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/366/62 ownership clean. No actual cloud/service or new native/TLS peer acceptance.

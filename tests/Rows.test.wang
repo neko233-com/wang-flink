@@ -1,42 +1,42 @@
-import "../src/Lib.wang" as flink;
+import "../src/Lib.wang" as Flink;
 const Columns:string=r#"[{"name":"id","logicalType":{"type":"BIGINT","nullable":false}},{"name":"price","logicalType":{"type":"DECIMAL","nullable":false,"precision":10,"scale":4}},{"name":"name","logicalType":{"type":"VARCHAR","nullable":true,"length":3}},{"name":"active","logicalType":{"type":"BOOLEAN","nullable":false}},{"name":"score","logicalType":{"type":"DOUBLE","nullable":true}}]"#;
 fn Page(columns:string,rows:string)->bytes{return (r#"{"resultType":"PAYLOAD","nextResultUri":null,"results":{"columns":"#+columns+r#", "data":"#+rows+r"}}").AsBytes();}
 @Test
 fn ExactScalarsAndChangelog(){
     const payload=Page(Columns,r#"[{"kind":"INSERT","fields":[9007199254740993,-123.4500,"茶",true,1.234e+100]},{"kind":"UPDATE_BEFORE","fields":[-9223372036854775808,0.0000,null,false,null]},{"kind":"UPDATE_AFTER","fields":[2,0,"",true,0]},{"kind":"DELETE","fields":[2,0,"乙甲茶",false,0]}]"#);
-    const result=flink.DecodeRows(payload,"",5,4,64,1024);Assert(result.Ok);AssertEq(result.Columns.Len(),5);AssertEq(result.Rows.Len(),4);AssertEq(result.CellCount,20);AssertEq(result.SchemaFingerprint.Len(),64);
+    const result=Flink.DecodeRows(payload,"",5,4,64,1024);Assert(result.Ok);AssertEq(result.Columns.Len(),5);AssertEq(result.Rows.Len(),4);AssertEq(result.CellCount,20);AssertEq(result.SchemaFingerprint.Len(),64);
     const cells=result.Rows.Get(0).Cells;AssertEq(cells.Get(0).Integer,9007199254740993);Assert(cells.Get(0).HasInteger);AssertEq(cells.Get(0).Text,"9007199254740993");AssertEq(cells.Get(1).Kind,"Decimal");AssertEq(cells.Get(1).Text,"-123.4500");AssertEq(cells.Get(2).Text,"茶");Assert(cells.Get(3).Boolean);AssertEq(cells.Get(4).Kind,"NumberText");AssertEq(cells.Get(4).Text,"1.234e+100");Assert(!cells.Get(4).HasInteger);
     AssertEq(result.Rows.Get(1).Kind,"UPDATE_BEFORE");AssertEq(result.Rows.Get(1).Cells.Get(0).Integer,-9223372036854775808);AssertEq(result.Rows.Get(1).Cells.Get(2).Kind,"Null");AssertEq(result.Rows.Get(2).Cells.Get(2).Kind,"String");AssertEq(result.Rows.Get(2).Cells.Get(2).Text,"");AssertEq(result.Rows.Get(3).Kind,"DELETE");
     const reordered=r#"[{"logicalType":{"nullable":false,"type":"BIGINT"},"name":"id"},{"logicalType":{"scale":4,"precision":10,"nullable":false,"type":"DECIMAL"},"name":"price"},{"name":"name","logicalType":{"type":"VARCHAR","nullable":true,"length":3}},{"name":"active","logicalType":{"type":"BOOLEAN","nullable":false}},{"name":"score","logicalType":{"type":"DOUBLE","nullable":true}}]"#;
-    const same=flink.DecodeRows(Page(reordered,"[]"),result.SchemaFingerprint,5,4,64,1024);Assert(same.Ok);AssertEq(same.SchemaFingerprint,result.SchemaFingerprint);
-    const different=flink.DecodeRows(Page(reordered.Replace("price","other"),"[]"),result.SchemaFingerprint,5,4,64,1024);Assert(!different.Ok);AssertEq(different.Error,"schema_changed");AssertEq(different.Columns.Len(),0);
+    const same=Flink.DecodeRows(Page(reordered,"[]"),result.SchemaFingerprint,5,4,64,1024);Assert(same.Ok);AssertEq(same.SchemaFingerprint,result.SchemaFingerprint);
+    const different=Flink.DecodeRows(Page(reordered.Replace("price","other"),"[]"),result.SchemaFingerprint,5,4,64,1024);Assert(!different.Ok);AssertEq(different.Error,"schema_changed");AssertEq(different.Columns.Len(),0);
 }
 @Test
 fn RejectMalformedUnsupportedAndLimits(){
     const valid=r#"[{"kind":"INSERT","fields":[1,0.45,"茶",true,1]}]"#;
-    const one=flink.DecodeRows(Page(Columns,valid),"",5,1,64,1024);Assert(one.Ok);
-    Assert(!flink.DecodeRows(Page(Columns,valid),"",4,1,64,1024).Ok);Assert(!flink.DecodeRows(Page(Columns,valid),"",5,1,2,1024).Ok);Assert(!flink.DecodeRows(Page(Columns,valid),"",5,1,64,3).Ok);
-    Assert(!flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[9223372036854775808,0.45,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
-    Assert(!flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,1000000,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
-    Assert(!flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,1.12345,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
-    Assert(!flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,1e-4,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
-    Assert(!flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[null,0.45,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
-    Assert(!flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,0.45,"茶",true]}]"#),"",5,1,64,1024).Ok);
-    Assert(!flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,0.45,["茶"],true,1]}]"#),"",5,1,64,1024).Ok);
-    Assert(!flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,0.45,"茶茶茶茶",true,1]}]"#),"",5,1,64,1024).Ok);
-    Assert(!flink.DecodeRows(Page(Columns,r#"[{"kind":"UNKNOWN","fields":[1,0.45,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
-    const partial=flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,0.45,"茶",true,1]},{"kind":"DELETE","fields":[2,0.45,"茶",true]}]"#),"",5,2,64,1024);Assert(!partial.Ok);AssertEq(partial.Rows.Len(),0);AssertEq(partial.Columns.Len(),0);AssertEq(partial.CellCount,0);
-    Assert(!flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,0.45,"茶",true,1]},{"kind":"INSERT","fields":[2,0.45,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
-    AssertEq(flink.DecodeRows(Page(Columns.Replace("BIGINT","INTEGER"),"[]"),one.SchemaFingerprint,5,1,64,1024).Error,"schema_changed");
-    Assert(!flink.DecodeRows(Page(Columns.Replace("BIGINT","ARRAY"),valid),"",5,1,64,1024).Ok);
-    Assert(!flink.DecodeRows(Page(Columns.Replace("price","id"),valid),"",5,1,64,1024).Ok);
-    Assert(!flink.DecodeRows(Page(Columns.Replace(r#""nullable":false"#,r#""nullable":false,"nu\u006clable":true"#),valid),"",5,1,64,1024).Ok);
+    const one=Flink.DecodeRows(Page(Columns,valid),"",5,1,64,1024);Assert(one.Ok);
+    Assert(!Flink.DecodeRows(Page(Columns,valid),"",4,1,64,1024).Ok);Assert(!Flink.DecodeRows(Page(Columns,valid),"",5,1,2,1024).Ok);Assert(!Flink.DecodeRows(Page(Columns,valid),"",5,1,64,3).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[9223372036854775808,0.45,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,1000000,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,1.12345,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,1e-4,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[null,0.45,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,0.45,"茶",true]}]"#),"",5,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,0.45,["茶"],true,1]}]"#),"",5,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,0.45,"茶茶茶茶",true,1]}]"#),"",5,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns,r#"[{"kind":"UNKNOWN","fields":[1,0.45,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
+    const partial=Flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,0.45,"茶",true,1]},{"kind":"DELETE","fields":[2,0.45,"茶",true]}]"#),"",5,2,64,1024);Assert(!partial.Ok);AssertEq(partial.Rows.Len(),0);AssertEq(partial.Columns.Len(),0);AssertEq(partial.CellCount,0);
+    Assert(!Flink.DecodeRows(Page(Columns,r#"[{"kind":"INSERT","fields":[1,0.45,"茶",true,1]},{"kind":"INSERT","fields":[2,0.45,"茶",true,1]}]"#),"",5,1,64,1024).Ok);
+    AssertEq(Flink.DecodeRows(Page(Columns.Replace("BIGINT","INTEGER"),"[]"),one.SchemaFingerprint,5,1,64,1024).Error,"schema_changed");
+    Assert(!Flink.DecodeRows(Page(Columns.Replace("BIGINT","ARRAY"),valid),"",5,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns.Replace("price","id"),valid),"",5,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns.Replace(r#""nullable":false"#,r#""nullable":false,"nu\u006clable":true"#),valid),"",5,1,64,1024).Ok);
 }
 @Test
 fn SignedWidthsAndDecimalScale(){
     const cols=r#"[{"name":"tiny","logicalType":{"type":"TINYINT","nullable":false}},{"name":"small","logicalType":{"type":"SMALLINT","nullable":false}},{"name":"int","logicalType":{"type":"INTEGER","nullable":false}},{"name":"d","logicalType":{"type":"DECIMAL","nullable":false,"precision":38,"scale":38}}]"#;
-    const ok=flink.DecodeRows(Page(cols,r#"[{"kind":"INSERT","fields":[-128,32767,-2147483648,-0.12345678901234567890123456789012345678]}]"#),"",4,1,64,1024);Assert(ok.Ok);AssertEq(ok.Rows.Get(0).Cells.Get(3).Text,"-0.12345678901234567890123456789012345678");
-    Assert(!flink.DecodeRows(Page(cols,r#"[{"kind":"INSERT","fields":[128,32767,1,0]}]"#),"",4,1,64,1024).Ok);
-    Assert(!flink.DecodeRows(Page(cols,r#"[{"kind":"INSERT","fields":[1,-32769,1,0]}]"#),"",4,1,64,1024).Ok);
-    Assert(!flink.DecodeRows(Page(cols,r#"[{"kind":"INSERT","fields":[1,1,2147483648,0]}]"#),"",4,1,64,1024).Ok);
+    const ok=Flink.DecodeRows(Page(cols,r#"[{"kind":"INSERT","fields":[-128,32767,-2147483648,-0.12345678901234567890123456789012345678]}]"#),"",4,1,64,1024);Assert(ok.Ok);AssertEq(ok.Rows.Get(0).Cells.Get(3).Text,"-0.12345678901234567890123456789012345678");
+    Assert(!Flink.DecodeRows(Page(cols,r#"[{"kind":"INSERT","fields":[128,32767,1,0]}]"#),"",4,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(cols,r#"[{"kind":"INSERT","fields":[1,-32769,1,0]}]"#),"",4,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(cols,r#"[{"kind":"INSERT","fields":[1,1,2147483648,0]}]"#),"",4,1,64,1024).Ok);
 }

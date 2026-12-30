@@ -15,7 +15,7 @@ case "$mode" in
 esac
 export CWANG=0
 compiler_sha=$(shasum -a256 "$compiler")
-http_pin=10438542735efc1cada32c6839fe6da36e35032d
+http_pin=efa2511f6d8a63b89f3a1be14b043e4e487c2206
 scratch=$(mktemp -d /tmp/wang-flink-https.XXXXXX); trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
 export WANG_HOME="$scratch/cache" GIT_ALLOW_PROTOCOL=https GIT_TERMINAL_PROMPT=0
 mkdir "$scratch/app" "$scratch/home" "$scratch/git-only"
@@ -29,19 +29,19 @@ name = "wang-flink-https-gate"
 version = "0.1.0"
 entry = "Main.wang"
 [dependencies]
-flink = { git = "https://github.com/neko233-com/wang-flink", branch = "main" }
-adapter = { git_package = { origin = "https://github.com/neko233-com/wang-flink", branch = "main", subdir = "https" } }
-http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
-https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+Flink = { git = "https://github.com/neko233-com/wang-flink", branch = "main" }
+FlinkHttps = { git_package = { origin = "https://github.com/neko233-com/wang-flink", branch = "main", subdir = "https" } }
+WangHttp = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+WangHttps = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
 MANIFEST
-env -u WANG_TLS_STATIC_ARCHIVE -u WANG_TLS_UNWIND_ARCHIVE "$compiler" get . --install flink --commit "$pin" --install adapter --commit "$pin" --install http --commit "$http_pin" --install https --commit "$http_pin" --reachable
-python3 -B -c 'import sys,tomllib; d=tomllib.load(open("wang.lock","rb")); rows={r["name"]:r for r in d["packages"]}; assert d["version"]==3 and set(rows)=={"flink","adapter","http","https"} and rows["adapter"]["subdir"]==rows["https"]["subdir"]=="https" and all(rows[k]["commit"]==sys.argv[1] and rows[k]["git"]=="https://github.com/neko233-com/wang-flink" for k in ("flink","adapter")) and all(rows[k]["commit"]==sys.argv[2] and rows[k]["git"]=="https://github.com/neko233-com/wang-http" for k in ("http","https")); print("exact cold four-row source graph")' "$pin" "$http_pin"
+env -u WANG_TLS_STATIC_ARCHIVE -u WANG_TLS_UNWIND_ARCHIVE "$compiler" get . --install Flink --commit "$pin" --install FlinkHttps --commit "$pin" --install WangHttp --commit "$http_pin" --install WangHttps --commit "$http_pin" --reachable
+python3 -B -c 'import sys,tomllib; d=tomllib.load(open("wang.lock","rb")); rows={r["name"]:r for r in d["packages"]}; assert d["version"]==3 and set(rows)=={"Flink","FlinkHttps","WangHttp","WangHttps"} and rows["FlinkHttps"]["subdir"]==rows["WangHttps"]["subdir"]=="https" and all(rows[k]["commit"]==sys.argv[1] and rows[k]["git"]=="https://github.com/neko233-com/wang-flink" for k in ("Flink","FlinkHttps")) and all(rows[k]["commit"]==sys.argv[2] and rows[k]["git"]=="https://github.com/neko233-com/wang-http" for k in ("WangHttp","WangHttps")); print("exact cold four-row source graph")' "$pin" "$http_pin"
 before=$(shasum -a256 wang.lock|cut -d' ' -f1); export GIT_ALLOW_PROTOCOL=none
 env -i CWANG=0 PATH="$scratch/git-only" HOME="$scratch/home" WANG_HOME="$scratch/cache" GIT_ALLOW_PROTOCOL=none GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 "$compiler" check . --ownership
 cp Main.wang "$scratch/Main.saved.wang"
 cat > Main.wang <<'WANG'
-import adapter;
-import flink;
+import FlinkHttps;
+import Flink;
 fn main(){const e=adapter.NewEndpoint("https://localhost:443","127.0.0.1:443","localhost",Bytes.New(1),10,128); const x=adapter.sendVerifiedInternal(e,"",flink.PlanJobs()); const r=flink.requestLocalInternal("127.0.0.1:9",flink.PlanJobs(),10,128);}
 WANG
 if env -i CWANG=0 PATH="$scratch/git-only" HOME="$scratch/home" WANG_HOME="$scratch/cache" GIT_ALLOW_PROTOCOL=none GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 "$compiler" check . --ownership > "$scratch/private.log" 2>&1; then echo 'raw dispatcher became public' >&2; exit 1; fi

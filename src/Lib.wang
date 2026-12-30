@@ -1,7 +1,7 @@
-import http;
-import jsonwire;
-import utf8;
-import "Rows.wang" as rows;
+import WangHttp;
+import JsonWire;
+import Utf8;
+import "Rows.wang" as Rows;
 
 pub class RequestPlan { Ok:bool; Method:string; Target:string; Body:bytes; Error:string; }
 pub class RestResult { Ok:bool; UnknownOutcome:bool; HttpStatus:int64; Body:bytes; Error:string; }
@@ -24,8 +24,8 @@ fn LocalEndpoint(endpoint:string)->bool {
     var n:int32=0;const raw=suffix.AsBytes();for i in 0..raw.Len(){if(raw[i]<48||raw[i]>57){return false;}n=n*10+raw[i]-48;}return n>0&&n<=65535;
 }
 fn ValidJson(body:bytes,maxBytes:int32)->bool {
-    if(maxBytes<1||maxBytes>1048576||body.Len()<2||body.Len()>maxBytes||!utf8.valid(body)){return false;}
-    const scan=jsonwire.scan_unique_keys_window(body,0,body.Len(),maxBytes,24,32768,512);
+    if(maxBytes<1||maxBytes>1048576||body.Len()<2||body.Len()>maxBytes||!Utf8.valid(body)){return false;}
+    const scan=JsonWire.scan_unique_keys_window(body,0,body.Len(),maxBytes,24,32768,512);
     return scan.ok&&scan.tokens.Len()>=2&&scan.tokens.Get(0).kind=="object_start"&&scan.tokens.Get(scan.tokens.Len()-1).kind=="object_end";
 }
 fn RejectedPlan(error:string)->RequestPlan{return new RequestPlan{Ok:false,Method:"",Target:"",Body:Bytes.New(0),Error:error};}
@@ -46,7 +46,7 @@ fn requestLocalInternal(endpoint:string,plan:RequestPlan,timeoutMs:int32,maxByte
     if(!plan.Ok){return BadRest(plan.Error,false,0);}
     if(!LocalEndpoint(endpoint)||timeoutMs<1||timeoutMs>60000||maxBytes<1||maxBytes>1048576||plan.Body.Len()>65536){return BadRest("invalid_transport_policy",false,0);}
     const headers:Map<string,string> = Map.New();headers.Set("Accept","application/json");if(plan.Body.Len()>0){headers.Set("Content-Type","application/json");}
-    const r=http.FetchBytesBounded(plan.Method,"http://"+endpoint+plan.Target,headers,plan.Body,endpoint,timeoutMs,maxBytes);
+    const r=WangHttp.FetchBytesBounded(plan.Method,"http://"+endpoint+plan.Target,headers,plan.Body,endpoint,timeoutMs,maxBytes);
     if(!r.TransportOk){return BadRest("transport_failure",r.UnknownOutcome,r.Response.Status);}
     if(r.Response.Headers.Has("content-encoding")&&r.Response.Headers.Get("content-encoding").Trim().ToLower()!="identity"){return BadRest("unsupported_response_coding",true,r.Response.Status);}
     return DecodeRestResponse(r.Response.Status,r.Response.Body,plan.Method!="GET",maxBytes);
@@ -95,8 +95,8 @@ fn OperationPath(session:string,operation:string)->string{return SessionPath(ses
 pub fn PlanOpenSession()->RequestPlan{return Planned("POST","/v2/sessions",r"{}".AsBytes());}
 // @api Prepare one caller-reviewed SQL statement without network or arbitrary destination. | 准备调用方审阅的 SQL，不联网、不接受任意目标。
 pub fn PlanSubmitStatement(session:string,statement:string)->RequestPlan {
-    const raw=statement.AsBytes();if(!ValidHandle(session)||raw.Len()<1||raw.Len()>8192||!utf8.valid(raw)){return RejectedPlan("invalid_statement_policy");}
-    const encoded=jsonwire.quote_string_window(raw,0,raw.Len(),8192,65500);if(!encoded.ok){return RejectedPlan("invalid_statement");}
+    const raw=statement.AsBytes();if(!ValidHandle(session)||raw.Len()<1||raw.Len()>8192||!Utf8.valid(raw)){return RejectedPlan("invalid_statement_policy");}
+    const encoded=JsonWire.quote_string_window(raw,0,raw.Len(),8192,65500);if(!encoded.ok){return RejectedPlan("invalid_statement");}
     return Planned("POST",SessionPath(session)+"/statements",(r#"{"statement":"#+encoded.data.AsString()+r"}").AsBytes());
 }
 // @api Explicitly open a synthetic local SQL Gateway session, once. | 显式打开一次合成回环 SQL Gateway 会话。
@@ -106,7 +106,7 @@ pub fn SubmitStatementLocal(endpoint:string,session:string,statement:string,time
 fn ParseToken(raw:string)->int64{
     const data=raw.AsBytes();if(data.Len()<1||data.Len()>19||(data.Len()>1&&data[0]==48)){return -1;}
     for i in 0..data.Len(){if(data[i]<48||data[i]>57){return -1;}}
-    const value=jsonwire.read_i64_window(data,0,data.Len());if(!value.ok||value.value<0){return -1;}return value.value;
+    const value=JsonWire.read_i64_window(data,0,data.Len());if(!value.ok||value.value<0){return -1;}return value.value;
 }
 // @api Decode one exact bounded SQL Gateway result page, only same-operation canonical next token. | 解码一页有界 SQL Gateway 结果，仅接受同一操作的规范后续 token。
 pub fn DecodePage(body:bytes,session:string,operation:string,token:int64)->PageResult{
@@ -160,4 +160,4 @@ pub fn OperationLocal(endpoint:string,session:string,operation:string,close:bool
 pub fn CloseSessionLocal(endpoint:string,session:string,timeoutMs:int32,maxBytes:int32)->RestResult{return DecodeStatusReceipt(requestLocalInternal(endpoint,PlanCloseSession(session),timeoutMs,maxBytes),true);}
 
 // @api Decode one bounded PAYLOAD with exact materialized scalar cells and reusable schema identity. | 解码单页 PAYLOAD 为有界精确标量及可复用 schema 标识。
-pub fn DecodeRows(body:bytes,expectedSchema:string,maxColumns:int32,maxRows:int32,maxCellBytes:int32,maxTotalCellBytes:int32)->rows.RowResult{return rows.Decode(body,expectedSchema,maxColumns,maxRows,maxCellBytes,maxTotalCellBytes);}
+pub fn DecodeRows(body:bytes,expectedSchema:string,maxColumns:int32,maxRows:int32,maxCellBytes:int32,maxTotalCellBytes:int32)->Rows.RowResult{return Rows.Decode(body,expectedSchema,maxColumns,maxRows,maxCellBytes,maxTotalCellBytes);}

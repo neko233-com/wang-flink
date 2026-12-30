@@ -5,5 +5,5 @@ entry = "src/Lib.wang"
 description = "Opt-in verified native HTTPS monitoring and explicit Flink SQL Gateway v2 lifecycle"
 
 [dependencies]
-flink = { git = "https://github.com/neko233-com/wang-flink", branch = "main" }
-https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+Flink = { git = "https://github.com/neko233-com/wang-flink", branch = "main" }
+WangHttps = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }

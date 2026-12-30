@@ -12,7 +12,7 @@ Protocol basis: [Flink monitoring REST reference](https://nightlies.apache.org/f
 
 ## Install and local verification
 
-`import flink;` with exact reviewed app lock and Git descriptor `{ git = "https://github.com/neko233-com/wang-flink", branch = "main" }`. This source pins wang-http `10438542735efc1cada32c6839fe6da36e35032d`. Provision the exact cache with `wang get . --install http --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`; do not silently repin.
+`import Flink;` with exact reviewed app lock and Git descriptor `{ git = "https://github.com/neko233-com/wang-flink", branch = "main" }`. This source pins wang-http `10438542735efc1cada32c6839fe6da36e35032d`. Provision the exact cache with `wang get . --install WangHttp --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`; do not silently repin.
 
 ```
 wang check . --ownership
@@ -41,3 +41,7 @@ Exact cold public source `9dba1b8626e7e9cce554d76e16a998d189de5a55` + HTTP104385
 Optional [native HTTPS adapter](https/README.md) shares root operation-specific `Plan*` helpers and checked response decoders. No external raw path/method dispatcher in either module (checked private compile rejection); root plaintext stays synthetic-only. Explicit trusted TLS1.3 and optional Bearer, actual independent native Linux x64 peer19/19, explicit monitoring/SQL lifecycle and scalar page proof; no real Flink/SQL execution or other native target. Root API current compiler42/29 curated/13 structural, optional12/9/3. Exact cold public child graph strict and external raw privacy passed; previous actual native staged-source gate separate.
 
 Optional [HTTPS child](https/README.md) now has actual official bundled stock0 cold native Linux x64 musl synthetic19/19; exact four-row lock, toolchain-free build (Git-only custody), no user archive or real Flink/SQL. Historical external-archive receipt remains separate.
+
+## Canonical migration receipt
+
+Current source requires PascalCase aliases `Flink`, `FlinkHttps`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 8/8 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/366/62 ownership clean. No actual cloud/service or new native/TLS peer acceptance.

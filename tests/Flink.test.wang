@@ -1,35 +1,35 @@
-import "../src/Lib.wang" as flink;
+import "../src/Lib.wang" as Flink;
 const Session:string="12345678-1234-1234-1234-123456789abc";
 const Operation:string="abcdef01-1234-1234-1234-123456789abc";
 const Job:string="0123456789abcdef0123456789abcdef";
 fn Page(kind:string,uri:string)->bytes{return (r#"{"resultType":""#+kind+r#"","nextResultUri":""#+uri+r#"","results":{"columns":[],"data":[{"kind":"INSERT","fields":[9223372036854775808]}]}}"#).AsBytes();}
 @Test
 fn JobIdentityAndBounds(){
-    Assert(flink.ValidJobId(Job));Assert(!flink.ValidJobId(Job+"/"));Assert(flink.ValidHandle(Session));Assert(!flink.ValidHandle(Session+"/"));
+    Assert(Flink.ValidJobId(Job));Assert(!Flink.ValidJobId(Job+"/"));Assert(Flink.ValidHandle(Session));Assert(!Flink.ValidHandle(Session+"/"));
     const body=r#"{"jobs":[{"jid":"0123456789abcdef0123456789abcdef","name":"英雄茶","state":"RUNNING","duration":9223372036854775808}]}"#.AsBytes();
-    const result=flink.DecodeJobOverview(body,1);Assert(result.Ok);AssertEq(result.Jobs.Len(),1);AssertEq(result.Jobs.Get(0).Name,"英雄茶");AssertEq(result.Jobs.Get(0).Id,Job);
-    Assert(!flink.DecodeJobOverview(body,0).Ok);
-    Assert(!flink.DecodeJobOverview(r#"{"jobs":[{"jid":"0123456789abcdef0123456789abcdef","name":"a","state":"RUNNING"},{"jid":"0123456789ABCDEF0123456789ABCDEF","name":"b","state":"FINISHED"}]}"#.AsBytes(),2).Ok);
-    Assert(!flink.DecodeJobOverview(r#"{"jobs":[],"j\u006fbs":[]}"#.AsBytes(),2).Ok);
+    const result=Flink.DecodeJobOverview(body,1);Assert(result.Ok);AssertEq(result.Jobs.Len(),1);AssertEq(result.Jobs.Get(0).Name,"英雄茶");AssertEq(result.Jobs.Get(0).Id,Job);
+    Assert(!Flink.DecodeJobOverview(body,0).Ok);
+    Assert(!Flink.DecodeJobOverview(r#"{"jobs":[{"jid":"0123456789abcdef0123456789abcdef","name":"a","state":"RUNNING"},{"jid":"0123456789ABCDEF0123456789ABCDEF","name":"b","state":"FINISHED"}]}"#.AsBytes(),2).Ok);
+    Assert(!Flink.DecodeJobOverview(r#"{"jobs":[],"j\u006fbs":[]}"#.AsBytes(),2).Ok);
 }
 @Test
 fn PageIdentityAndNoCoercion(){
     const prefix="/v2/sessions/"+Session+"/operations/"+Operation+"/result/";
-    const raw=Page("PAYLOAD",prefix+"1?rowFormat=JSON");const result=flink.DecodePage(raw,Session,Operation,0);Assert(result.Ok);AssertEq(result.NextToken,1);AssertEq(Crypto.HexEncode(result.Body),Crypto.HexEncode(raw));
-    const pending=flink.DecodePage(Page("NOT_READY",prefix+"0"),Session,Operation,0);Assert(pending.Ok);AssertEq(pending.NextToken,0);
-    const eos=flink.DecodePage(r#"{"resultType":"EOS","nextResultUri":null}"#.AsBytes(),Session,Operation,1);Assert(eos.Ok);AssertEq(eos.NextToken,-1);
-    Assert(!flink.DecodePage(Page("PAYLOAD",prefix+"01"),Session,Operation,0).Ok);Assert(!flink.DecodePage(Page("PAYLOAD",prefix+"2"),Session,Operation,0).Ok);
-    Assert(!flink.DecodePage(Page("NOT_READY",prefix+"1"),Session,Operation,0).Ok);Assert(!flink.DecodePage(Page("PAYLOAD",prefix+"9223372036854775808"),Session,Operation,0).Ok);
-    Assert(!flink.DecodePage(Page("PAYLOAD","http://127.0.0.1:9"+prefix+"1"),Session,Operation,0).Ok);
-    Assert(!flink.DecodePage(Page("PAYLOAD",prefix+"1?rowFormat=JSON&bad=1"),Session,Operation,0).Ok);
-    Assert(!flink.DecodePage((r#"{"resultType":"PAYLOAD","nextResultUri":""#+prefix+r#"1","results":{}}"#).AsBytes(),Session,Operation,0).Ok);
-    Assert(!flink.DecodePage(r#"{"resultType":"EOS"}"#.AsBytes(),Session,Operation,0).Ok);
-    Assert(!flink.DecodePage(r#"{"resultType":"EOS","nextResultUri":null,"nextResultUri":null}"#.AsBytes(),Session,Operation,0).Ok);
+    const raw=Page("PAYLOAD",prefix+"1?rowFormat=JSON");const result=Flink.DecodePage(raw,Session,Operation,0);Assert(result.Ok);AssertEq(result.NextToken,1);AssertEq(Crypto.HexEncode(result.Body),Crypto.HexEncode(raw));
+    const pending=Flink.DecodePage(Page("NOT_READY",prefix+"0"),Session,Operation,0);Assert(pending.Ok);AssertEq(pending.NextToken,0);
+    const eos=Flink.DecodePage(r#"{"resultType":"EOS","nextResultUri":null}"#.AsBytes(),Session,Operation,1);Assert(eos.Ok);AssertEq(eos.NextToken,-1);
+    Assert(!Flink.DecodePage(Page("PAYLOAD",prefix+"01"),Session,Operation,0).Ok);Assert(!Flink.DecodePage(Page("PAYLOAD",prefix+"2"),Session,Operation,0).Ok);
+    Assert(!Flink.DecodePage(Page("NOT_READY",prefix+"1"),Session,Operation,0).Ok);Assert(!Flink.DecodePage(Page("PAYLOAD",prefix+"9223372036854775808"),Session,Operation,0).Ok);
+    Assert(!Flink.DecodePage(Page("PAYLOAD","http://127.0.0.1:9"+prefix+"1"),Session,Operation,0).Ok);
+    Assert(!Flink.DecodePage(Page("PAYLOAD",prefix+"1?rowFormat=JSON&bad=1"),Session,Operation,0).Ok);
+    Assert(!Flink.DecodePage((r#"{"resultType":"PAYLOAD","nextResultUri":""#+prefix+r#"1","results":{}}"#).AsBytes(),Session,Operation,0).Ok);
+    Assert(!Flink.DecodePage(r#"{"resultType":"EOS"}"#.AsBytes(),Session,Operation,0).Ok);
+    Assert(!Flink.DecodePage(r#"{"resultType":"EOS","nextResultUri":null,"nextResultUri":null}"#.AsBytes(),Session,Operation,0).Ok);
 }
 @Test
 fn PredispatchRejectsRemoteAndUnreviewedHandles(){
-    Assert(!flink.OpenSessionLocal("192.0.2.1:8083",10,4096).UnknownOutcome);
-    Assert(!flink.SubmitStatementLocal("127.0.0.1:9","../","SELECT 1",10,4096).UnknownOutcome);
-    Assert(!flink.FetchPageLocal("127.0.0.1:9",Session,Operation,-1,10,4096).UnknownOutcome);
-    Assert(!flink.JobLocal("127.0.0.1:9","../",false,10,4096).UnknownOutcome);
+    Assert(!Flink.OpenSessionLocal("192.0.2.1:8083",10,4096).UnknownOutcome);
+    Assert(!Flink.SubmitStatementLocal("127.0.0.1:9","../","SELECT 1",10,4096).UnknownOutcome);
+    Assert(!Flink.FetchPageLocal("127.0.0.1:9",Session,Operation,-1,10,4096).UnknownOutcome);
+    Assert(!Flink.JobLocal("127.0.0.1:9","../",false,10,4096).UnknownOutcome);
 }
