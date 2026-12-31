@@ -6,5 +6,6 @@
 - [x] Optional verified native Linux x64 TLS1.3 endpoint/optional Bearer child, shared root plans and receipt decoders, private raw dispatcher rejection, actual synthetic19-mode lifecycle.
 - [ ] Real cluster TLS/auth and production deployment, explicit durable request reconciliation and caller cancellation policy.
 - [x] Bounded scalar SQL changelog row materialization, exact integers/decimal lexemes, numeric text for float, schema continuity and no partial result, actual two-page independent peer.
-- [ ] Remaining temporal/binary/complex SQL row types, true large result streaming, operational throughput and additional platform checks.
+- [x] BINARY(n)/VARBINARY(n) canonical Base64 typed text projection and decoded-length validation, schema continuity and retained encoded-byte budgeting. Official Wang1.1.0 Linux x86_64 exact local HTTP dependency strict336/10/0; Source/WBC/native2/2 each; tiny synthetic JSON only, no old suite/install/network claim.
+- [ ] Remaining temporal/complex SQL row types, true large result streaming, operational throughput and additional platform checks.
 - [ ] Explicit reviewed administrative actions only if needed; no automatic job mutations, deployments or savepoint triggers.

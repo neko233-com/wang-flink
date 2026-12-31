@@ -60,6 +60,7 @@ fn ExactInteger(scan:JsonWire.Scan,index:int32)->JsonWire.Integer{
 }
 fn IntegerType(t:string)->bool{return t=="TINYINT"||t=="SMALLINT"||t=="INTEGER"||t=="BIGINT";}
 fn StringType(t:string)->bool{return t=="CHAR"||t=="VARCHAR"||t=="STRING";}
+fn BinaryType(t:string)->bool{return t=="BINARY"||t=="VARBINARY";}
 fn ColumnFrom(scan:JsonWire.Scan,index:int32)->ColumnResult{
     const object=Object(scan,index,2);if(!object.Ok||object.Values.Len()!=2){return ColumnFailure();}
     const name=Text(scan,Find(object,"name"),256);if(!name.Ok||name.Value==""){return ColumnFailure();}
@@ -70,7 +71,7 @@ fn ColumnFrom(scan:JsonWire.Scan,index:int32)->ColumnResult{
     if(t.Value=="DECIMAL"){
         if(logical.Values.Len()!=4){return ColumnFailure();}const p=ExactInteger(scan,Find(logical,"precision"));const s=ExactInteger(scan,Find(logical,"scale"));
         if(!p.ok||!s.ok||p.value<1||p.value>38||s.value<0||s.value>p.value){return ColumnFailure();}precision=p.value as int32;scale=s.value as int32;
-    }else if(t.Value=="CHAR"||t.Value=="VARCHAR"){
+    }else if(t.Value=="CHAR"||t.Value=="VARCHAR"||BinaryType(t.Value)){
         if(logical.Values.Len()!=3){return ColumnFailure();}const n=ExactInteger(scan,Find(logical,"length"));if(!n.ok||n.value<1||n.value>2147483647){return ColumnFailure();}length=n.value;
     }else{
         if(logical.Values.Len()!=2||(!IntegerType(t.Value)&&t.Value!="STRING"&&t.Value!="BOOLEAN"&&t.Value!="FLOAT"&&t.Value!="DOUBLE")){return ColumnFailure();}
@@ -85,6 +86,20 @@ fn ExactDecimal(raw:bytes,precision:int32,scale:int32)->bool{
     return i==raw.Len()&&integral<=precision-scale&&fraction<=scale;
 }
 fn ScalarCount(raw:bytes)->int64{var count:int64=0;for i in 0..raw.Len(){if(raw[i]<128||raw[i]>=192){count+=1;}}return count;}
+// Canonical standard Base64 only: validate decoded byte geometry without
+// materializing a second binary payload. Retain the admitted encoded text.
+fn Base64Digit(b:int32)->int32{
+    if(b>=65&&b<=90){return b-65;}if(b>=97&&b<=122){return b-71;}
+    if(b>=48&&b<=57){return b+4;}if(b==43){return 62;}if(b==47){return 63;}return -1;
+}
+fn Base64DecodedLength(raw:bytes)->int64{
+    const n=raw.Len();if(n==0){return 0;}if(n%4!=0){return -1;}
+    var padding:int32=0;if(raw[n-1]==61){padding=1;if(raw[n-2]==61){padding=2;}}
+    for i in 0..n-padding{if(Base64Digit(raw[i])<0){return -1;}}
+    if(padding==2&&Base64Digit(raw[n-3])%16!=0){return -1;}
+    if(padding==1&&Base64Digit(raw[n-2])%4!=0){return -1;}
+    return (n/4*3-padding) as int64;
+}
 fn CellFrom(scan:JsonWire.Scan,index:int32,column:Column,limit:int32)->CellResult{
     const token=scan.tokens.Get(index);const kind=token.kind;const logical=column.LogicalType;
     if(kind=="null"){if(!column.Nullable){return CellFailure();}return new CellResult{Ok:true,Value:new Cell{Kind:"Null",Text:"",HasInteger:false,Integer:0,Boolean:false},Bytes:0};}
@@ -92,6 +107,14 @@ fn CellFrom(scan:JsonWire.Scan,index:int32,column:Column,limit:int32)->CellResul
         if(kind!="string"){return CellFailure();}const value=Text(scan,index,limit);if(!value.Ok){return CellFailure();}
         const raw=value.Value.AsBytes();if(raw.Len()>limit||(column.Length>0&&ScalarCount(raw)>column.Length)){return CellFailure();}
         return new CellResult{Ok:true,Value:new Cell{Kind:"String",Text:value.Value,HasInteger:false,Integer:0,Boolean:false},Bytes:raw.Len()};
+    }
+    if(BinaryType(logical)){
+        if(kind!="string"){return CellFailure();}const value=Text(scan,index,limit);if(!value.Ok){return CellFailure();}
+        const raw=value.Value.AsBytes();if(raw.Len()>limit){return CellFailure();}
+        const decoded=Base64DecodedLength(raw);
+        if(decoded<0||(logical=="BINARY"&&decoded!=column.Length)||(logical=="VARBINARY"&&decoded>column.Length)){return CellFailure();}
+        // Budget retained UTF-8 text bytes, not the smaller inferred decoded length.
+        return new CellResult{Ok:true,Value:new Cell{Kind:"BinaryBase64",Text:value.Value,HasInteger:false,Integer:0,Boolean:false},Bytes:raw.Len()};
     }
     if(logical=="BOOLEAN"){
         if(kind!="true"&&kind!="false"||kind.Len()>limit){return CellFailure();}return new CellResult{Ok:true,Value:new Cell{Kind:"Boolean",Text:kind,HasInteger:false,Integer:0,Boolean:kind=="true"},Bytes:kind.Len()};

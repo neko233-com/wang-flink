@@ -1,0 +1,31 @@
+import "../src/Lib.wang" as Flink;
+const Columns:string=r#"[{"name":"fixed","logicalType":{"type":"BINARY","nullable":true,"length":2}},{"name":"variable","logicalType":{"type":"VARBINARY","nullable":true,"length":3}}]"#;
+fn Page(columns:string,rows:string)->bytes{return (r#"{"resultType":"PAYLOAD","nextResultUri":null,"results":{"columns":"#+columns+r#", "data":"#+rows+r"}}").AsBytes();}
+@Test
+fn ExactBinaryProjectionAndSchemaIdentity(){
+    const rows=r#"[{"kind":"INSERT","fields":["AP8=","AAAA"]},{"kind":"UPDATE_BEFORE","fields":[null,""]},{"kind":"UPDATE_AFTER","fields":["AAE=","/w=="]}]"#;
+    const page=Flink.DecodeRows(Page(Columns,rows),"",2,3,4,16);
+    Assert(page.Ok);AssertEq(page.CellCount,6);AssertEq(page.CellBytes,16);AssertEq(page.Columns.Get(0).Length,2);AssertEq(page.Columns.Get(1).Length,3);
+    const first=page.Rows.Get(0).Cells.Get(0);AssertEq(first.Kind,"BinaryBase64");AssertEq(first.Text,"AP8=");Assert(!first.HasInteger);
+    AssertEq(page.Rows.Get(0).Cells.Get(1).Text,"AAAA");
+    AssertEq(page.Rows.Get(1).Cells.Get(0).Kind,"Null");AssertEq(page.Rows.Get(1).Cells.Get(1).Kind,"BinaryBase64");AssertEq(page.Rows.Get(1).Cells.Get(1).Text,"");
+    AssertEq(page.Rows.Get(2).Cells.Get(0).Text,"AAE=");AssertEq(page.Rows.Get(2).Cells.Get(1).Text,"/w==");
+    const reordered=r#"[{"logicalType":{"length":2,"nullable":true,"type":"BINARY"},"name":"fixed"},{"logicalType":{"length":3,"type":"VARBINARY","nullable":true},"name":"variable"}]"#;
+    Assert(Flink.DecodeRows(Page(reordered,"[]"),page.SchemaFingerprint,2,3,4,16).Ok);
+    AssertEq(Flink.DecodeRows(Page(Columns.Replace(r#""length":2"#,r#""length":1"#),"[]"),page.SchemaFingerprint,2,3,4,16).Error,"schema_changed");
+    Assert(!Flink.DecodeRows(Page(Columns,rows),"",2,3,3,16).Ok);Assert(!Flink.DecodeRows(Page(Columns,rows),"",2,3,4,15).Ok);
+}
+@Test
+fn CanonicalBase64AndLengthRefuseWholePage(){
+    const prefix=r#"[{"kind":"INSERT","fields":["AP8=",""#;
+    const suffix=r#""]}]"#;
+    for invalid in ["AA","A===","AA=A","AA== ","_w==","/x==","AP9=","AA==AAAA","AAAAAAAA","====","éé"]{
+        const bad=Flink.DecodeRows(Page(Columns,prefix+invalid+suffix),"",2,1,64,1024);Assert(!bad.Ok);AssertEq(bad.Rows.Len(),0);AssertEq(bad.Columns.Len(),0);AssertEq(bad.CellBytes,0);
+    }
+    for invalid in [r#"[{"kind":"INSERT","fields":["AA==",""]}]"#,r#"[{"kind":"INSERT","fields":["AAAA",""]}]"#,r#"[{"kind":"INSERT","fields":["",""]}]"#,r#"[{"kind":"INSERT","fields":["AP8=",1]}]"#,r#"[{"kind":"INSERT","fields":["AP8=",""]},{"kind":"DELETE","fields":["AA==",""]}]"#]{
+        const bad=Flink.DecodeRows(Page(Columns,invalid),"",2,2,64,1024);Assert(!bad.Ok);AssertEq(bad.Rows.Len(),0);AssertEq(bad.Columns.Len(),0);
+    }
+    Assert(!Flink.DecodeRows(Page(Columns.Replace(r#""nullable":true"#,r#""nullable":false"#),r#"[{"kind":"INSERT","fields":[null,""]}]"#),"",2,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns.Replace(r#""length":2"#,r#""length":0"#),"[]"),"",2,1,64,1024).Ok);
+    Assert(!Flink.DecodeRows(Page(Columns.Replace(r#""length":2"#,r#""length":2147483648"#),"[]"),"",2,1,64,1024).Ok);
+}

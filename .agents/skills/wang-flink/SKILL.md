@@ -17,3 +17,5 @@ Read `wang.toml`, `wang.lock`, `src/Lib.wang`, `README.md`, `PLAN.md`. Exact wan
 - Official optional HTTPS child actual stock0 native cold19/19 synthetic on amd64 guest, compiler-owned TLS; no external archive/toolchain, Git-only custody. See child exact receipt.
 
 - Exact canonical current source 2024d7935841499862af7a997b5fc69231012107, HTTP efa2511; CWANG=0 strict retirement19f primary root 8/8 local VM actual and HTTPS local graph 11/366/62 ownership clean. Historical native/cloud/service proofs stay version-scoped.
+
+- `DecodeRows` BINARY/VARBINARY emits `BinaryBase64` retained canonical Base64 text, checks decoded-length schema, padding/unused bits and text byte budget, no implicit raw decode; null and empty distinct. Exact Linux1.1.0 local HTTP source harness new2/2 Source/WBC/native only. Use `tests/BinaryRows.test.wang` for this slice, no real service or installed claim.

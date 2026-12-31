@@ -31,7 +31,7 @@ Bilingual API reference: [English](docs/api/en/index.html) / [简体中文](docs
 
 - BOOLEAN, TINYINT/SMALLINT/INTEGER/BIGINT exact signed width and original number text; nullable Null distinct from missing/empty String.
 - DECIMAL precision1–38/scale0–precision, exact non-exponent number lexeme preserved without rounding; reject excess integer/fraction digits. CHAR/VARCHAR Unicode scalar count checked against declared length, STRING bounded UTF8; unsupported logical metadata rejected.
-- FLOAT/DOUBLE expose `NumberText` exactly as bounded original JSON number lexeme, **not** converted to IEEE or validated representability. Temporal, binary, complex/collection and other logical types stay explicit raw page API or reject typed materialization; no implicit coercion.
+- FLOAT/DOUBLE expose `NumberText` exactly as bounded original JSON number lexeme, **not** converted to IEEE or validated representability. Temporal, complex/collection and other unsupported logical types stay explicit raw page API or reject typed materialization; no implicit coercion. BINARY/VARBINARY has a separate checked Base64 text projection below.
 - Caps: total raw page ≤1MiB, tokens32768/depth24, 1–128 columns, 1–1024 rows, ≤16384 cells, per cell1–64KiB decoded bytes and aggregate 1 byte–1 MiB logical cell bytes. Number lexemes ≤128 bytes. These are logical budgets, not heap/RSS claims. Caller owns schema identity and token/session continuity across pages.
 
 Actual frozen Wang1.0.10 b0f1664c strict9 modules/308 functions/57 structs; Rows3/3 and adjacent Flink3/3 each Mac VM/native. Independent peer10/10 each now happy lifecycle12 HTTP requests with two explicit PAYLOAD pages, reordered schema keys, exact signed >2^53, decimal trailing zeros, raw >Int64 NumberText, nullable field and changelog. No real Flink service or full SQL row type/production proof.
@@ -45,3 +45,38 @@ Optional [HTTPS child](https/README.md) now has actual official bundled stock0 c
 ## Canonical migration receipt
 
 Current source requires PascalCase aliases `Flink`, `FlinkHttps`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 8/8 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/366/62 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
+
+## Bounded BINARY / VARBINARY row projection
+
+`DecodeRows` accepts BINARY(n) and VARBINARY(n) JSON string cells whose
+logical type declares an integer byte length 1..2,147,483,647. The existing
+column length participates in schema fingerprinting. Validate standard
+canonical Base64 alphabet, four-character groups, terminal padding and
+unused bits, with exact inferred decoded length for BINARY(n) or at most
+n for VARBINARY(n). Preserve the validated Base64 string in
+`Cell.Kind == "BinaryBase64"`, `Cell.Text`, `HasInteger == false`; no
+extra decoded binary payload allocation or integer conversion. An empty
+VARBINARY string differs from nullable Null; fixed-length empty, invalid
+encoding/length, changed schema and exceeded per-cell/aggregate budgets
+fail closed without partial output. Budgets measure retained encoded
+UTF-8 text bytes, not the smaller decoded length or physical memory.
+Temporal and nested types remain separately unsupported.
+
+Apache Flink SQL Gateway JSON row type mapping:
+https://nightlies.apache.org/flink/flink-docs-release-2.4/docs/sql/interfaces/sql-gateway/rest/#data-type-mapping
+and JSON Base64 / binary type lengths:
+https://nightlies.apache.org/flink/flink-docs-release-2.1/docs/connectors/table/formats/json/#data-type-mapping
+https://nightlies.apache.org/flink/flink-docs-release-2.4/docs/dev/table/types/
+
+Actual official Wang 1.1.0 Linux x86_64 compiler SHA256
+`63412b8b59ceaf38681620231b38f37ca93f5346ed38fa10aa49f06042dce6fc`
+(CWANG=0, empty PATH, one worker), exact reviewed WangHttp efa2511f6
+private local-path staging (temporary manifest SHA256
+`b289d5371385fc98420edcc91188a6547144ff1c2dc438e9a370d16502ac9d10`;
+tracked v3 lock checked but not changed or installed). Strict ownership
+336 functions/10 modules/0 diagnostics; two new cases in
+`tests/BinaryRows.test.wang` pass Source/WBC/native each (6/6, zero
+failed/skipped/unsupported); all four commands exit 0 with empty stderr,
+owned scratch removed. Tiny synthetic JSON only, no historical suite
+rerun, real Flink/SQL service, TLS/network, credentials, storage,
+installed consumer or other target/throughput claim.

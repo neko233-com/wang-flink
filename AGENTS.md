@@ -10,3 +10,5 @@ Read `.agents/skills/wang-flink/SKILL.md` before changing or consuming this pack
 <!-- /wang-cwang-policy:v2 -->
 
 - Use canonical code-visible aliases `Flink`, `FlinkHttps`, `WangHttp`, `WangHttps`; preserve exact Git origins/subdirectories/locked commits. No retired aliases.
+
+- For BINARY/VARBINARY row materialization validate canonical standard Base64 and declared decoded byte geometry, preserve BinaryBase64 text without a second decoded buffer; charge retained encoded bytes, keep null distinct empty and whole-page failure. Affected `tests/BinaryRows.test.wang` only; no actual Flink, Git-installed, network/TLS or throughput proof.

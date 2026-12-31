@@ -20,3 +20,16 @@
 ## Canonical migration receipt
 
 Current source requires PascalCase aliases `Flink`, `FlinkHttps`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 8/8 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/366/62 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
+
+## BINARY / VARBINARY 行投影
+
+`DecodeRows` 支持官方 JSON Base64 字符串及 BINARY(n)/VARBINARY(n)
+声明的字节长度（1..2147483647），严格检查标准字符表、四字符组、末尾填充及未使用位，
+计算解码后长度并验证固定等长或变长上限。保留校验过的编码文本
+（Cell.Kind=BinaryBase64、Text），不额外分配解码载荷，不改原 Cell 结构；
+空 VARBINARY 与 nullable Null 不同，预算按保留编码文本 UTF-8 字节计算。
+长度参与 schema 指纹，坏值、漂移或预算超限拒绝整页；时间、时区及嵌套类型仍待单独实现。
+官方 Wang 1.1.0 Linux x86_64、CWANG=0，精确已锁 HTTP 本地路径暂存，
+严格336/10/0，新增 Source/WBC/native 各2/2，四命令退出0且stderr为空，
+临时目录已清理。仅合成小型 JSON，未重跑历史用例，无 Git 安装、真实服务、网络/TLS、
+凭据、存储、其他目标或吞吐量验收。
