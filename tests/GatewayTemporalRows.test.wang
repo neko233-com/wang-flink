@@ -1,0 +1,80 @@
+import "../src/Lib.wang" as Flink;
+const Columns:string=r#"[{"name":"day","logicalType":{"type":"DATE","nullable":false},"comment":null},{"name":"clock","logicalType":{"type":"TIME_WITHOUT_TIME_ZONE","nullable":false,"precision":3},"comment":"event clock"},{"name":"stamp","logicalType":{"type":"TIMESTAMP_WITHOUT_TIME_ZONE","nullable":true,"precision":9},"comment":null},{"name":"id","logicalType":{"type":"BIGINT","nullable":false},"comment":null}]"#;
+const ReorderedColumns:string=r#"[{"comment":"day note","logicalType":{"nullable":false,"type":"DATE"},"name":"day"},{"logicalType":{"precision":3,"nullable":false,"type":"TIME_WITHOUT_TIME_ZONE"},"comment":null,"name":"clock"},{"name":"stamp","comment":"","logicalType":{"precision":9,"type":"TIMESTAMP_WITHOUT_TIME_ZONE","nullable":true}},{"name":"id","comment":null,"logicalType":{"nullable":false,"type":"BIGINT"}}]"#;
+const DateColumn:string=r#"[{"name":"d","logicalType":{"type":"DATE","nullable":false},"comment":null}]"#;
+const TimeColumn:string=r#"[{"name":"t","logicalType":{"type":"TIME_WITHOUT_TIME_ZONE","nullable":false,"precision":3},"comment":null}]"#;
+const TimestampColumn:string=r#"[{"name":"t","logicalType":{"type":"TIMESTAMP_WITHOUT_TIME_ZONE","nullable":false,"precision":9},"comment":null}]"#;
+fn Page(columns:string,rows:string,format:string)->bytes{
+    return (r#"{"resultType":"PAYLOAD","nextResultUri":null,"results":{"columns":"#+columns+r#","rowFormat":""#+format+r#"","data":"#+rows+r"}}").AsBytes();
+}
+fn LegacyPage(columns:string,rows:string)->bytes{
+    return (r#"{"resultType":"PAYLOAD","nextResultUri":null,"results":{"columns":"#+columns+r#","data":"#+rows+r"}}").AsBytes();
+}
+fn OneRow(field:string)->string{return r#"[{"kind":"INSERT","fields":["#+field+r"]}]";}
+fn RefuseCell(columns:string,field:string){
+    const rejected=Flink.DecodeGatewayRows(Page(columns,OneRow(field),"JSON"),"",1,1,64,64);
+    Assert(!rejected.Ok);AssertEq(rejected.Error,"invalid_or_unsupported_cell");
+    AssertEq(rejected.Rows.Len(),0);AssertEq(rejected.Columns.Len(),0);AssertEq(rejected.SchemaFingerprint,"");AssertEq(rejected.CellCount,0);AssertEq(rejected.CellBytes,0);
+}
+@Test
+fn GatewayTemporalExactLexemesAndSchema(){
+    // Independent synthetic wire: first row 10+12+29+16=67 bytes;
+    // second row 10+8+0+2=20 bytes. Comments are not cell payload.
+    const rows=r#"[{"kind":"INSERT","fields":["2000-02-29","12:34:56.123","2024-02-29T23:59:59.123456789",9007199254740993]},{"kind":"UPDATE_AFTER","fields":["0000-02-29","00:00:00",null,-1]}]"#;
+    const raw=Page(Columns,rows,"JSON");
+    const result=Flink.DecodeGatewayRows(raw,"",4,2,29,87);
+    Assert(result.Ok);AssertEq(result.Columns.Len(),4);AssertEq(result.Rows.Len(),2);
+    AssertEq(result.Columns.Get(0).LogicalType,"DATE");AssertEq(result.Columns.Get(1).Precision,3);AssertEq(result.Columns.Get(2).Precision,9);
+    AssertEq(result.CellCount,8);AssertEq(result.CellBytes,87);
+    const a=result.Rows.Get(0);AssertEq(a.Kind,"INSERT");
+    AssertEq(a.Cells.Get(0).Kind,"DateText");AssertEq(a.Cells.Get(0).Text,"2000-02-29");Assert(!a.Cells.Get(0).HasInteger);
+    AssertEq(a.Cells.Get(1).Kind,"TimeText");AssertEq(a.Cells.Get(1).Text,"12:34:56.123");Assert(!a.Cells.Get(1).HasInteger);
+    AssertEq(a.Cells.Get(2).Kind,"TimestampText");AssertEq(a.Cells.Get(2).Text,"2024-02-29T23:59:59.123456789");Assert(!a.Cells.Get(2).HasInteger);
+    AssertEq(a.Cells.Get(3).Integer,9007199254740993);Assert(a.Cells.Get(3).HasInteger);
+    const b=result.Rows.Get(1);AssertEq(b.Kind,"UPDATE_AFTER");AssertEq(b.Cells.Get(0).Text,"0000-02-29");AssertEq(b.Cells.Get(1).Text,"00:00:00");AssertEq(b.Cells.Get(2).Kind,"Null");
+    AssertEq(b.Cells.Get(3).Integer,-1);
+    const reordered=Flink.DecodeGatewayRows(Page(ReorderedColumns,rows,"JSON"),result.SchemaFingerprint,4,2,29,87);
+    Assert(reordered.Ok);AssertEq(reordered.SchemaFingerprint,result.SchemaFingerprint);
+    const changed=Flink.DecodeGatewayRows(Page(Columns.Replace("\"precision\":9","\"precision\":8"),rows,"JSON"),result.SchemaFingerprint,4,2,29,87);
+    Assert(!changed.Ok);AssertEq(changed.Error,"schema_changed");AssertEq(changed.Rows.Len(),0);
+    const tight=Flink.DecodeGatewayRows(raw,"",4,2,29,86);Assert(!tight.Ok);AssertEq(tight.Error,"cell_byte_limit");AssertEq(tight.Rows.Len(),0);
+    const short=Flink.DecodeGatewayRows(raw,"",4,2,28,87);Assert(!short.Ok);AssertEq(short.Error,"invalid_or_unsupported_cell");AssertEq(short.Rows.Len(),0);
+    const legacyOnGateway=Flink.DecodeRows(raw,"",4,2,29,87);Assert(!legacyOnGateway.Ok);AssertEq(legacyOnGateway.Error,"invalid_results");
+    const legacyDate=Flink.DecodeRows(LegacyPage(r#"[{"name":"d","logicalType":{"type":"DATE","nullable":false}}]"#,OneRow("\"2000-02-29\"")),"",1,1,10,10);
+    Assert(!legacyDate.Ok);AssertEq(legacyDate.Error,"unsupported_or_duplicate_column");
+    const legacyScalar=Flink.DecodeRows(LegacyPage(r#"[{"name":"i","logicalType":{"type":"BIGINT","nullable":false}}]"#,OneRow("1")),"",1,1,1,1);
+    const gatewayScalar=Flink.DecodeGatewayRows(Page(r#"[{"name":"i","logicalType":{"type":"BIGINT","nullable":false},"comment":null}]"#,OneRow("1"),"JSON"),"",1,1,1,1);
+    Assert(legacyScalar.Ok&&gatewayScalar.Ok);AssertEq(legacyScalar.Rows.Get(0).Cells.Get(0).Integer,1);Assert(legacyScalar.SchemaFingerprint!=gatewayScalar.SchemaFingerprint);
+}
+@Test
+fn GatewayTemporalRefusesInvalidLexemesAndMetadata(){
+    RefuseCell(DateColumn,"\"1900-02-29\"");RefuseCell(DateColumn,"\"2023-02-29\"");RefuseCell(DateColumn,"\"2024-04-31\"");RefuseCell(DateColumn,"\"2024-2-09\"");RefuseCell(DateColumn,"\"10000-01-01\"");RefuseCell(DateColumn,"null");
+    RefuseCell(TimeColumn,"\"24:00:00\"");RefuseCell(TimeColumn,"\"23:59:60\"");RefuseCell(TimeColumn,"\"12:00:00.\"");RefuseCell(TimeColumn,"\"12:00:00.1234\"");RefuseCell(TimeColumn,"\"12:00:00Z\"");
+    RefuseCell(TimeColumn.Replace("\"precision\":3","\"precision\":9"),"\"12:00:00.1234\"");
+    RefuseCell(TimeColumn.Replace("\"precision\":3","\"precision\":1"),"\"12:00:00.12\"");
+    const millisOnly=Flink.DecodeGatewayRows(Page(TimeColumn.Replace("\"precision\":3","\"precision\":9"),OneRow("\"12:00:00.123\""),"JSON"),"",1,1,12,12);
+    Assert(millisOnly.Ok);AssertEq(millisOnly.Columns.Get(0).Precision,9);AssertEq(millisOnly.Rows.Get(0).Cells.Get(0).Text,"12:00:00.123");
+    RefuseCell(TimestampColumn,"\"2024-02-29 00:00:00\"");RefuseCell(TimestampColumn,"\"2024-02-29T00:00:00Z\"");RefuseCell(TimestampColumn,"\"2024-02-29T00:00:00+08:00\"");
+    RefuseCell(TimestampColumn,"\"2024-02-29T23:59:60\"");RefuseCell(TimestampColumn,"\"2023-02-29T00:00:00\"");RefuseCell(TimestampColumn.Replace("\"precision\":9","\"precision\":3"),"\"2024-02-29T00:00:00.1234\"");
+    const maxTime=Flink.DecodeGatewayRows(Page(TimeColumn,OneRow("\"23:59:59.999\""),"JSON"),"",1,1,12,12);
+    Assert(maxTime.Ok);AssertEq(maxTime.Rows.Get(0).Cells.Get(0).Text,"23:59:59.999");
+    const zero=Flink.DecodeGatewayRows(Page(TimestampColumn.Replace("\"precision\":9","\"precision\":0"),OneRow("\"9999-12-31T23:59:59\""),"JSON"),"",1,1,19,19);
+    Assert(zero.Ok);AssertEq(zero.Rows.Get(0).Cells.Get(0).Text,"9999-12-31T23:59:59");
+    const precision=Flink.DecodeGatewayRows(Page(TimeColumn.Replace("\"precision\":3","\"precision\":10"),OneRow("\"00:00:00\""),"JSON"),"",1,1,8,8);
+    Assert(!precision.Ok);AssertEq(precision.Error,"unsupported_or_duplicate_column");
+    const missingPrecision=Flink.DecodeGatewayRows(Page(TimeColumn.Replace(",\"precision\":3",""),OneRow("\"00:00:00\""),"JSON"),"",1,1,8,8);
+    Assert(!missingPrecision.Ok);AssertEq(missingPrecision.Error,"unsupported_or_duplicate_column");
+    const ltz=Flink.DecodeGatewayRows(Page(TimestampColumn.Replace("TIMESTAMP_WITHOUT_TIME_ZONE","TIMESTAMP_WITH_LOCAL_TIME_ZONE"),OneRow("\"2024-02-29T00:00:00Z\""),"JSON"),"",1,1,20,20);
+    Assert(!ltz.Ok);AssertEq(ltz.Error,"unsupported_or_duplicate_column");
+    const plain=Flink.DecodeGatewayRows(Page(DateColumn,OneRow("\"2024-02-29\""),"PLAIN_TEXT"),"",1,1,10,10);
+    Assert(!plain.Ok);AssertEq(plain.Error,"invalid_row_format");
+    const missingComment=Flink.DecodeGatewayRows(Page(DateColumn.Replace(",\"comment\":null",""),OneRow("\"2024-02-29\""),"JSON"),"",1,1,10,10);
+    Assert(!missingComment.Ok);AssertEq(missingComment.Error,"unsupported_or_duplicate_column");
+    const badComment=Flink.DecodeGatewayRows(Page(DateColumn.Replace("\"comment\":null","\"comment\":1"),OneRow("\"2024-02-29\""),"JSON"),"",1,1,10,10);
+    Assert(!badComment.Ok);AssertEq(badComment.Error,"unsupported_or_duplicate_column");
+    var comment="x";for i in 0..12{comment+=comment;}
+    const commentAtLimit=Flink.DecodeGatewayRows(Page(DateColumn.Replace("\"comment\":null","\"comment\":\""+comment+"\""),OneRow("\"2024-02-29\""),"JSON"),"",1,1,10,10);
+    Assert(commentAtLimit.Ok);AssertEq(commentAtLimit.CellBytes,10);
+    const commentOver=Flink.DecodeGatewayRows(Page(DateColumn.Replace("\"comment\":null","\"comment\":\""+comment+"x\""),OneRow("\"2024-02-29\""),"JSON"),"",1,1,10,10);
+    Assert(!commentOver.Ok);AssertEq(commentOver.Error,"unsupported_or_duplicate_column");
+}

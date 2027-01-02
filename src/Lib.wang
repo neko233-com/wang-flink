@@ -161,3 +161,6 @@ pub fn CloseSessionLocal(endpoint:string,session:string,timeoutMs:int32,maxBytes
 
 // @api Decode one bounded PAYLOAD with exact materialized scalar cells and reusable schema identity. | 解码单页 PAYLOAD 为有界精确标量及可复用 schema 标识。
 pub fn DecodeRows(body:bytes,expectedSchema:string,maxColumns:int32,maxRows:int32,maxCellBytes:int32,maxTotalCellBytes:int32)->Rows.RowResult{return Rows.Decode(body,expectedSchema,maxColumns,maxRows,maxCellBytes,maxTotalCellBytes);}
+
+// @api Decode a bounded SQL Gateway JSON PAYLOAD with exact typed zone-free temporal text; legacy DecodeRows is unchanged. | 解码 SQL Gateway JSON 单页的精确无时区时间文本；不改变旧 DecodeRows。
+pub fn DecodeGatewayRows(body:bytes,expectedSchema:string,maxColumns:int32,maxRows:int32,maxCellBytes:int32,maxTotalCellBytes:int32)->Rows.RowResult{return Rows.DecodeGateway(body,expectedSchema,maxColumns,maxRows,maxCellBytes,maxTotalCellBytes);}

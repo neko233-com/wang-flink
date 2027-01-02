@@ -61,8 +61,19 @@ fn ExactInteger(scan:JsonWire.Scan,index:int32)->JsonWire.Integer{
 fn IntegerType(t:string)->bool{return t=="TINYINT"||t=="SMALLINT"||t=="INTEGER"||t=="BIGINT";}
 fn StringType(t:string)->bool{return t=="CHAR"||t=="VARCHAR"||t=="STRING";}
 fn BinaryType(t:string)->bool{return t=="BINARY"||t=="VARBINARY";}
-fn ColumnFrom(scan:JsonWire.Scan,index:int32)->ColumnResult{
-    const object=Object(scan,index,2);if(!object.Ok||object.Values.Len()!=2){return ColumnFailure();}
+// SQL Gateway serializes the exact logical type root names, not SQL aliases.
+fn TemporalType(t:string)->bool{return t=="DATE"||t=="TIME_WITHOUT_TIME_ZONE"||t=="TIMESTAMP_WITHOUT_TIME_ZONE";}
+fn ColumnFrom(scan:JsonWire.Scan,index:int32,gateway:bool)->ColumnResult{
+    var memberCount:int32=2;if(gateway){memberCount=3;}
+    const object=Object(scan,index,memberCount);if(!object.Ok||object.Values.Len()!=memberCount){return ColumnFailure();}
+    if(gateway){
+        // ColumnInfo's comment is descriptive only; validate a bounded nullable
+        // string but do not retain it or include it in semantic schema identity.
+        const commentIndex=Find(object,"comment");if(commentIndex<0){return ColumnFailure();}
+        if(scan.tokens.Get(commentIndex).kind!="null"){
+            const comment=Text(scan,commentIndex,4096);if(!comment.Ok){return ColumnFailure();}
+        }
+    }
     const name=Text(scan,Find(object,"name"),256);if(!name.Ok||name.Value==""){return ColumnFailure();}
     const logical=Object(scan,Find(object,"logicalType"),4);if(!logical.Ok){return ColumnFailure();}
     const t=Text(scan,Find(logical,"type"),32);const nullableIndex=Find(logical,"nullable");if(!t.Ok||nullableIndex<0){return ColumnFailure();}
@@ -73,7 +84,17 @@ fn ColumnFrom(scan:JsonWire.Scan,index:int32)->ColumnResult{
         if(!p.ok||!s.ok||p.value<1||p.value>38||s.value<0||s.value>p.value){return ColumnFailure();}precision=p.value as int32;scale=s.value as int32;
     }else if(t.Value=="CHAR"||t.Value=="VARCHAR"||BinaryType(t.Value)){
         if(logical.Values.Len()!=3){return ColumnFailure();}const n=ExactInteger(scan,Find(logical,"length"));if(!n.ok||n.value<1||n.value>2147483647){return ColumnFailure();}length=n.value;
+    }else if(gateway&&TemporalType(t.Value)){
+        if(t.Value=="DATE"){if(logical.Values.Len()!=2){return ColumnFailure();}}
+        else{
+            if(logical.Values.Len()!=3){return ColumnFailure();}
+            const p=ExactInteger(scan,Find(logical,"precision"));
+            if(!p.ok||p.value<0||p.value>9){return ColumnFailure();}precision=p.value as int32;
+        }
     }else{
+        // STRING is the existing synthetic alias. Official ColumnInfo uses
+        // VARCHAR with its explicit length, not a STRING type root.
+        if(gateway&&t.Value=="STRING"){return ColumnFailure();}
         if(logical.Values.Len()!=2||(!IntegerType(t.Value)&&t.Value!="STRING"&&t.Value!="BOOLEAN"&&t.Value!="FLOAT"&&t.Value!="DOUBLE")){return ColumnFailure();}
     }
     return new ColumnResult{Ok:true,Value:new Column{Name:name.Value,LogicalType:t.Value,Nullable:nullKind=="true",Precision:precision,Scale:scale,Length:length}};
@@ -100,6 +121,46 @@ fn Base64DecodedLength(raw:bytes)->int64{
     if(padding==1&&Base64Digit(raw[n-2])%4!=0){return -1;}
     return (n/4*3-padding) as int64;
 }
+// Validate decoded ASCII temporal strings without interpreting any zone or
+// converting to clock/epoch values. Four-digit proleptic Gregorian dates.
+fn DecimalDigits(raw:bytes,start:int32,count:int32)->int32{
+    if(start<0||count<1||count>4||start>raw.Len()-count){return -1;}
+    var value:int32=0;
+    for i in 0..count{const b=raw[start+i];if(b<48||b>57){return -1;}value=value*10+(b as int32)-48;}
+    return value;
+}
+fn ValidDatePrefix(raw:bytes)->bool{
+    if(raw.Len()<10||raw[4]!=45||raw[7]!=45){return false;}
+    const year=DecimalDigits(raw,0,4);const month=DecimalDigits(raw,5,2);const day=DecimalDigits(raw,8,2);
+    if(year<0||month<1||month>12||day<1){return false;}
+    var maximum:int32=31;
+    if(month==4||month==6||month==9||month==11){maximum=30;}
+    if(month==2){maximum=28;if(year%400==0||(year%4==0&&year%100!=0)){maximum=29;}}
+    return day<=maximum;
+}
+fn ValidTimeSuffix(raw:bytes,start:int32,precision:int32,wireMaximum:int32)->bool{
+    if(start<0||start>raw.Len()){return false;}
+    const n=raw.Len()-start;if(n<8||n>9+wireMaximum||raw[start+2]!=58||raw[start+5]!=58){return false;}
+    const hour=DecimalDigits(raw,start,2);const minute=DecimalDigits(raw,start+3,2);const second=DecimalDigits(raw,start+6,2);
+    if(hour<0||hour>23||minute<0||minute>59||second<0||second>59){return false;}
+    if(n==8){return true;}
+    const fraction=n-9;if(n<10||raw[start+8]!=46||fraction>precision||fraction>wireMaximum){return false;}
+    var i=start+9;while(i<raw.Len()){if(raw[i]<48||raw[i]>57){return false;}i+=1;}
+    return true;
+}
+fn ValidTemporal(raw:bytes,column:Column)->bool{
+    const logical=column.LogicalType;
+    if(logical=="DATE"){return raw.Len()==10&&ValidDatePrefix(raw);}
+    if(logical=="TIME_WITHOUT_TIME_ZONE"){
+        // The gateway's TIME converter takes millisecond-of-day, even when
+        // SQL metadata permits a higher precision. Never infer finer wire data.
+        return ValidTimeSuffix(raw,0,column.Precision,3);
+    }
+    if(logical=="TIMESTAMP_WITHOUT_TIME_ZONE"){
+        return raw.Len()>=19&&raw[10]==84&&ValidDatePrefix(raw)&&ValidTimeSuffix(raw,11,column.Precision,9);
+    }
+    return false;
+}
 fn CellFrom(scan:JsonWire.Scan,index:int32,column:Column,limit:int32)->CellResult{
     const token=scan.tokens.Get(index);const kind=token.kind;const logical=column.LogicalType;
     if(kind=="null"){if(!column.Nullable){return CellFailure();}return new CellResult{Ok:true,Value:new Cell{Kind:"Null",Text:"",HasInteger:false,Integer:0,Boolean:false},Bytes:0};}
@@ -115,6 +176,17 @@ fn CellFrom(scan:JsonWire.Scan,index:int32,column:Column,limit:int32)->CellResul
         if(decoded<0||(logical=="BINARY"&&decoded!=column.Length)||(logical=="VARBINARY"&&decoded>column.Length)){return CellFailure();}
         // Budget retained UTF-8 text bytes, not the smaller inferred decoded length.
         return new CellResult{Ok:true,Value:new Cell{Kind:"BinaryBase64",Text:value.Value,HasInteger:false,Integer:0,Boolean:false},Bytes:raw.Len()};
+    }
+    if(TemporalType(logical)){
+        if(kind!="string"){return CellFailure();}
+        // No admitted temporal text exceeds 29 bytes; preserve the exact
+        // decoded string and charge its retained UTF-8 payload bytes.
+        var textLimit=limit;if(textLimit>29){textLimit=29;}
+        const value=Text(scan,index,textLimit);if(!value.Ok){return CellFailure();}
+        const raw=value.Value.AsBytes();if(raw.Len()>limit||!ValidTemporal(raw,column)){return CellFailure();}
+        var temporalKind="DateText";if(logical=="TIME_WITHOUT_TIME_ZONE"){temporalKind="TimeText";}
+        if(logical=="TIMESTAMP_WITHOUT_TIME_ZONE"){temporalKind="TimestampText";}
+        return new CellResult{Ok:true,Value:new Cell{Kind:temporalKind,Text:value.Value,HasInteger:false,Integer:0,Boolean:false},Bytes:raw.Len()};
     }
     if(logical=="BOOLEAN"){
         if(kind!="true"&&kind!="false"||kind.Len()>limit){return CellFailure();}return new CellResult{Ok:true,Value:new Cell{Kind:"Boolean",Text:kind,HasInteger:false,Integer:0,Boolean:kind=="true"},Bytes:kind.Len()};
@@ -132,16 +204,18 @@ fn CellFrom(scan:JsonWire.Scan,index:int32,column:Column,limit:int32)->CellResul
     // FLOAT/DOUBLE exposed only as original valid JSON number lexeme. No coercion.
     return new CellResult{Ok:true,Value:new Cell{Kind:"NumberText",Text:text,HasInteger:false,Integer:0,Boolean:false},Bytes:raw.Len()};
 }
-// @api Materialize one bounded PAYLOAD row page with exact scalar types, schema identity and no partial result. | 将单页 PAYLOAD 物化为有界精确标量、schema 标识；拒绝时不返回部分结果。
-pub fn Decode(body:bytes,expectedSchema:string,maxColumns:int32,maxRows:int32,maxCellBytes:int32,maxTotalCellBytes:int32)->RowResult{
+fn DecodeMode(body:bytes,expectedSchema:string,maxColumns:int32,maxRows:int32,maxCellBytes:int32,maxTotalCellBytes:int32,gateway:bool)->RowResult{
     if(maxColumns<1||maxColumns>128||maxRows<1||maxRows>1024||maxCellBytes<1||maxCellBytes>65536||maxTotalCellBytes<1||maxTotalCellBytes>1048576||body.Len()<2||body.Len()>1048576||!Utf8.valid(body)){return Failed("invalid_row_limits");}
     const scan=JsonWire.scan_unique_keys_window(body,0,body.Len(),1048576,24,32768,512);if(!scan.ok){return Failed("invalid_row_json");}
     const root=Object(scan,0,64);const kind=Text(scan,Find(root,"resultType"),32);if(!root.Ok||!kind.Ok||kind.Value!="PAYLOAD"){return Failed("expected_payload");}
-    const results=Object(scan,Find(root,"results"),8);if(!results.Ok||results.Values.Len()!=2){return Failed("invalid_results");}
+    const results=Object(scan,Find(root,"results"),8);var resultMembers:int32=2;if(gateway){resultMembers=3;}
+    if(!results.Ok||results.Values.Len()!=resultMembers){return Failed("invalid_results");}
+    if(gateway){const format=Text(scan,Find(results,"rowFormat"),32);if(!format.Ok||format.Value!="JSON"){return Failed("invalid_row_format");}}
     const columnTokens=Array(scan,Find(results,"columns"),maxColumns);const rowTokens=Array(scan,Find(results,"data"),maxRows);if(!columnTokens.Ok||!rowTokens.Ok||columnTokens.Values.Len()==0){return Failed("row_or_column_limit");}
     if(rowTokens.Values.Len()>16384/columnTokens.Values.Len()){return Failed("cell_count_limit");}
     const columns:List<Column> = List.New();const names:Set<string> = Set.New();var schema="flink-scalar-schema/v1\n";
-    for i in 0..columnTokens.Values.Len(){const c=ColumnFrom(scan,columnTokens.Values.Get(i));if(!c.Ok||names.Has(c.Value.Name)){return Failed("unsupported_or_duplicate_column");}names.Add(c.Value.Name);columns.Push(c.Value);schema+=ToString(c.Value.Name.AsBytes().Len())+":"+c.Value.Name+":"+c.Value.LogicalType+":"+ToString(c.Value.Nullable)+":"+ToString(c.Value.Precision)+":"+ToString(c.Value.Scale)+":"+ToString(c.Value.Length)+";";}
+    if(gateway){schema="flink-gateway-scalar-schema/v1\n";}
+    for i in 0..columnTokens.Values.Len(){const c=ColumnFrom(scan,columnTokens.Values.Get(i),gateway);if(!c.Ok||names.Has(c.Value.Name)){return Failed("unsupported_or_duplicate_column");}names.Add(c.Value.Name);columns.Push(c.Value);schema+=ToString(c.Value.Name.AsBytes().Len())+":"+c.Value.Name+":"+c.Value.LogicalType+":"+ToString(c.Value.Nullable)+":"+ToString(c.Value.Precision)+":"+ToString(c.Value.Scale)+":"+ToString(c.Value.Length)+";";}
     const fingerprint=Crypto.Sha256(schema);if(expectedSchema!=""&&expectedSchema!=fingerprint){return Failed("schema_changed");}
     const output:List<Row> = List.New();var totalBytes:int32=0;
     for i in 0..rowTokens.Values.Len(){
@@ -152,4 +226,13 @@ pub fn Decode(body:bytes,expectedSchema:string,maxColumns:int32,maxRows:int32,ma
         output.Push(new Row{Kind:tag.Value,Cells:cells});
     }
     return new RowResult{Ok:true,Error:"",SchemaFingerprint:fingerprint,Columns:columns,Rows:output,CellCount:columns.Len()*output.Len(),CellBytes:totalBytes};
+}
+
+// @api Materialize one bounded PAYLOAD row page with exact scalar types, schema identity and no partial result. | 将单页 PAYLOAD 物化为有界精确标量、schema 标识；拒绝时不返回部分结果。
+pub fn Decode(body:bytes,expectedSchema:string,maxColumns:int32,maxRows:int32,maxCellBytes:int32,maxTotalCellBytes:int32)->RowResult{
+    return DecodeMode(body,expectedSchema,maxColumns,maxRows,maxCellBytes,maxTotalCellBytes,false);
+}
+// @api Materialize one bounded SQL Gateway JSON PAYLOAD with exact wire metadata and zone-free temporal text. | 物化 SQL Gateway JSON 单页，校验精确元数据和无时区时间文本。
+pub fn DecodeGateway(body:bytes,expectedSchema:string,maxColumns:int32,maxRows:int32,maxCellBytes:int32,maxTotalCellBytes:int32)->RowResult{
+    return DecodeMode(body,expectedSchema,maxColumns,maxRows,maxCellBytes,maxTotalCellBytes,true);
 }
